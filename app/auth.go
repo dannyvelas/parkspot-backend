@@ -136,7 +136,34 @@ func (a AuthService) SendResetPasswordEmail(ctx context.Context, id string) erro
 	return nil
 }
 
-func (a AuthService) ResetPassword(id, newPass string) error {
+func (a AuthService) ResetPassword(resetToken, newPassword string) error {
+	id, err := a.jwtService.ParseResetPasswordToken(resetToken)
+	if err != nil {
+		return err
+	}
+
+	return a.setPassword(id, newPassword)
+}
+
+func (a AuthService) ChangePassword(id, oldPassword, newPassword string) error {
+	loginable, err := a.getUser(id)
+	if errors.Is(err, storage.NotFound) {
+		return errs.Unauthorized
+	} else if err != nil {
+		return fmt.Errorf("auth_service.changePassword: error querying repo: %w", err)
+	}
+
+	if err := bcrypt.CompareHashAndPassword(
+		[]byte(loginable.GetPassword()),
+		[]byte(oldPassword),
+	); err != nil {
+		return errs.NewUnauthorized("old password is incorrect")
+	}
+
+	return a.setPassword(id, newPassword)
+}
+
+func (a AuthService) setPassword(id, newPass string) error {
 	if id == "" {
 		return errs.MissingIDField
 	} else if newPass == "" {
@@ -151,7 +178,7 @@ func (a AuthService) ResetPassword(id, newPass string) error {
 	}
 
 	if err != nil {
-		return fmt.Errorf("authService.resetPassword: error updating password: %w", err)
+		return fmt.Errorf("authService.setPassword: error updating password: %w", err)
 	}
 
 	return nil
@@ -189,7 +216,7 @@ func (a AuthService) getGmailService(ctx context.Context) (*gmail.Service, error
 func (a AuthService) createGmailMessage(toUser models.User) (*gmail.Message, error) {
 	body := &bytes.Buffer{}
 
-	token, err := a.jwtService.NewAccess(toUser.ID, toUser.Role)
+	token, err := a.jwtService.NewResetPasswordToken(toUser.ID)
 	if err != nil {
 		return nil, fmt.Errorf("error generating JWT: %w: %v", ErrJWTGenerating, err)
 	}

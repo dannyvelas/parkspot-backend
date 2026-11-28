@@ -3,11 +3,15 @@ package app
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"testing"
+	"time"
 
 	"github.com/dannyvelas/parkspot-backend/config"
+	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage/psql"
+	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"github.com/testcontainers/testcontainers-go"
@@ -18,6 +22,7 @@ type authTestSuite struct {
 	suite.Suite
 	container       testcontainers.Container
 	database        psql.Database
+	jwtService      JWTService
 	authService     AuthService
 	residentService ResidentService // kept here so we can tear down between tests
 }
@@ -37,17 +42,18 @@ func (suite *authTestSuite) SetupSuite() {
 	suite.database = database
 
 	// create services that are needed to create services used in this suite
-	jwtService := NewJWTService(config.TokenConfig{AccessSecret: "accessSecret", RefreshSecret: "refreshSecret"})
+	suite.jwtService = NewJWTService(config.TokenConfig{AccessSecret: "accessSecret", RefreshSecret: "refreshSecret", ResetSecret: "resetSecret"})
 	adminService := NewAdminService(database.AdminRepo())
 
 	// create services used in this test suite
 	suite.residentService = NewResidentService(database.ResidentRepo())
-	suite.authService = NewAuthService(jwtService, adminService, suite.residentService, config.HTTPConfig{}, config.OAuthConfig{})
+	suite.authService = NewAuthService(suite.jwtService, adminService, suite.residentService, config.HTTPConfig{}, config.OAuthConfig{})
+}
 
+func (suite *authTestSuite) SetupTest() {
 	// create resident
 	if _, err := suite.residentService.Create(models.TestResident); err != nil {
-		suite.TearDownSuite()
-		suite.T().Fatalf("tearing down because failed to create resident: %v", err)
+		suite.T().Fatalf("failed to create resident: %v", err)
 	}
 }
 
@@ -64,9 +70,9 @@ func (suite *authTestSuite) TearDownTest() {
 	}
 }
 
-func (suite *authTestSuite) TestResetPassword() {
+func (suite *authTestSuite) Test_setPassword() {
 	const desiredPassword = "newPass"
-	if err := suite.authService.ResetPassword(models.TestResident.ID, desiredPassword); err != nil {
+	if err := suite.authService.setPassword(models.TestResident.ID, desiredPassword); err != nil {
 		require.NoError(suite.T(), fmt.Errorf("error resetting password: %v", err))
 	}
 
@@ -81,4 +87,77 @@ func (suite *authTestSuite) TestResetPassword() {
 	); err != nil {
 		require.NoError(suite.T(), fmt.Errorf("expected passwords to be the same but they werent: %v", err))
 	}
+}
+
+func (suite *authTestSuite) TestChangePassword_CorrectOldPassword_Positive() {
+	const desiredPassword = "newPass"
+	err := suite.authService.ChangePassword(models.TestResident.ID, models.TestResident.Password, desiredPassword)
+	require.NoError(suite.T(), err)
+
+	resident, err := suite.residentService.GetOne(models.TestResident.ID)
+	require.NoError(suite.T(), err)
+
+	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(desiredPassword))
+	require.NoError(suite.T(), err)
+}
+
+func (suite *authTestSuite) TestChangePassword_WrongOldPassword_Negative() {
+	err := suite.authService.ChangePassword(models.TestResident.ID, "wrongOldPassword", "newPass")
+	require.Error(suite.T(), err)
+
+	var apiErr *errs.APIErr
+	require.ErrorAs(suite.T(), err, &apiErr)
+	require.Equal(suite.T(), http.StatusUnauthorized, apiErr.StatusCode)
+
+	resident, err := suite.residentService.GetOne(models.TestResident.ID)
+	require.NoError(suite.T(), err)
+
+	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(models.TestResident.Password))
+	require.NoError(suite.T(), err, "password should not have changed")
+}
+
+func (suite *authTestSuite) TestResetPassword_ValidToken_Positive() {
+	const desiredPassword = "newPass"
+	token, err := suite.jwtService.NewResetPasswordToken(models.TestResident.ID)
+	require.NoError(suite.T(), err)
+
+	err = suite.authService.ResetPassword(token, desiredPassword)
+	require.NoError(suite.T(), err)
+
+	resident, err := suite.residentService.GetOne(models.TestResident.ID)
+	require.NoError(suite.T(), err)
+
+	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(desiredPassword))
+	require.NoError(suite.T(), err)
+}
+
+func (suite *authTestSuite) TestResetPassword_InvalidToken_Negative() {
+	err := suite.authService.ResetPassword("garbage", "newPass")
+	require.Error(suite.T(), err)
+
+	var apiErr *errs.APIErr
+	require.ErrorAs(suite.T(), err, &apiErr)
+	require.Equal(suite.T(), http.StatusUnauthorized, apiErr.StatusCode)
+
+	resident, err := suite.residentService.GetOne(models.TestResident.ID)
+	require.NoError(suite.T(), err)
+
+	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(models.TestResident.Password))
+	require.NoError(suite.T(), err, "password should not have changed")
+}
+
+func (suite *authTestSuite) TestResetPassword_ExpiredToken_Negative() {
+	claims := resetPasswordClaims{
+		ID:               models.TestResident.ID,
+		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(-time.Minute))},
+	}
+	expiredToken, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(suite.jwtService.resetSecret)
+	require.NoError(suite.T(), err)
+
+	err = suite.authService.ResetPassword(expiredToken, "newPass")
+	require.Error(suite.T(), err)
+
+	var apiErr *errs.APIErr
+	require.ErrorAs(suite.T(), err, &apiErr)
+	require.Equal(suite.T(), http.StatusUnauthorized, apiErr.StatusCode)
 }
