@@ -192,6 +192,18 @@ func (h carHandler) getOfResident() http.HandlerFunc {
 			return
 		}
 
+		ctx := r.Context()
+		accessPayload, err := ctxGetAccessPayload(ctx)
+		if err != nil {
+			respondError(w, r, fmt.Errorf("car_handler.getOfResident: error getting access payload: %w", err))
+			return
+		}
+
+		if accessPayload.Role == models.ResidentRole && residentID != accessPayload.ID {
+			respondError(w, r, errs.NewUnauthorized("resident cannot view cars of another resident"))
+			return
+		}
+
 		cars, err := h.carService.GetAll(0, 0, false, "", residentID)
 		if err != nil {
 			respondError(w, r, err)

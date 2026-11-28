@@ -26,7 +26,7 @@
 - [x] (DEPLOY) add dev deploys to dev.api.parkspotapp.com and dev.parkspotapp.com
 - [x] give admins the power to be able to change car colors 
 - [x] auth hole: `GET /api/permit/{id}` has no ownership check, so any resident can read any permit by id
-- [ ] auth hole: `GET /api/resident/{id}/cars` passes the url id straight through, so any resident can list another resident's cars
+- [x] auth hole: `GET /api/resident/{id}/cars` passes the url id straight through, so any resident can list another resident's cars
 - [ ] auth hole: residents can `PUT /api/car` with `amtParkingDaysUsed` and reset their own car's day counter. only admins should be able to set it
 - [ ] auth hole: the password reset email link is just a normal access token (`createGmailMessage` calls `jwtService.NewAccess`), and `PUT /api/user/password` accepts any access token without the old password. its complecting "logged in" with "proved they own this email": a reset link is a 15 min full api session, and any stolen/borrowed session can change the password. give resets their own short-lived token type (own secret or `purpose` claim) only the reset endpoint accepts, and require the current password for logged-in password changes
 - [ ] account enumeration leak: `SendResetPasswordEmail` returns `nil` for unknown ids, but for existing ids it builds a gmail client and sends the email before responding. so (1) existing ids respond noticeably slower, and (2) a gmail failure returns 500 for existing ids while unknown ids always get 200. resident ids follow a guessable pattern, so this is practical to scan. send the email in the background so the response doesn't depend on whether or how fast it's sent; log/metric the failures instead
