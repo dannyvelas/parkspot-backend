@@ -88,9 +88,21 @@ func (h carHandler) deleteOne() http.HandlerFunc {
 
 func (h carHandler) getOne() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		accessPayload, err := ctxGetAccessPayload(ctx)
+		if err != nil {
+			respondError(w, r, fmt.Errorf("car_handler.getOne: error getting access payload: %w", err))
+			return
+		}
+
 		car, err := h.carService.GetOne(chi.URLParam(r, "id"))
 		if err != nil {
 			respondError(w, r, err)
+			return
+		}
+
+		if accessPayload.Role == models.ResidentRole && car.ResidentID != accessPayload.ID {
+			respondError(w, r, errs.NewUnauthorized("resident cannot view car of another resident"))
 			return
 		}
 
