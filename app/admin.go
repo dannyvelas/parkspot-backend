@@ -57,6 +57,14 @@ func (s AdminService) Update(desiredAdmin models.Admin) (models.Admin, error) {
 	return admin, nil
 }
 
+func (s AdminService) IncrementTokenVersion(id string) error {
+	if id == "" {
+		return errs.MissingIDField
+	}
+
+	return s.adminRepo.IncrementTokenVersion(id)
+}
+
 func (s AdminService) Create(desiredAdmin models.Admin) (models.Admin, error) {
 	if err := validator.CreateAdmin.Run(desiredAdmin); err != nil {
 		return models.Admin{}, err

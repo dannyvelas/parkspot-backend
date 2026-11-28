@@ -99,6 +99,9 @@ func (suite *authTestSuite) TestChangePassword_CorrectOldPassword_Positive() {
 
 	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(desiredPassword))
 	require.NoError(suite.T(), err)
+
+	require.Equal(suite.T(), *models.TestResident.TokenVersion+1, *resident.TokenVersion,
+		"token version should have been bumped, invalidating other sessions")
 }
 
 func (suite *authTestSuite) TestChangePassword_WrongOldPassword_Negative() {
@@ -114,6 +117,9 @@ func (suite *authTestSuite) TestChangePassword_WrongOldPassword_Negative() {
 
 	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(models.TestResident.Password))
 	require.NoError(suite.T(), err, "password should not have changed")
+
+	require.Equal(suite.T(), *models.TestResident.TokenVersion, *resident.TokenVersion,
+		"token version should not have changed")
 }
 
 func (suite *authTestSuite) TestResetPassword_ValidToken_Positive() {
@@ -129,6 +135,9 @@ func (suite *authTestSuite) TestResetPassword_ValidToken_Positive() {
 
 	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(desiredPassword))
 	require.NoError(suite.T(), err)
+
+	require.Equal(suite.T(), *models.TestResident.TokenVersion+1, *resident.TokenVersion,
+		"token version should have been bumped, invalidating other sessions")
 }
 
 func (suite *authTestSuite) TestResetPassword_InvalidToken_Negative() {
@@ -144,6 +153,9 @@ func (suite *authTestSuite) TestResetPassword_InvalidToken_Negative() {
 
 	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(models.TestResident.Password))
 	require.NoError(suite.T(), err, "password should not have changed")
+
+	require.Equal(suite.T(), *models.TestResident.TokenVersion, *resident.TokenVersion,
+		"token version should not have changed")
 }
 
 func (suite *authTestSuite) TestResetPassword_ExpiredToken_Negative() {

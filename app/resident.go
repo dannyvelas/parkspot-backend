@@ -86,6 +86,14 @@ func (s ResidentService) Update(desiredResident models.Resident) (models.Residen
 	return resident, nil
 }
 
+func (s ResidentService) IncrementTokenVersion(id string) error {
+	if id == "" {
+		return errs.MissingIDField
+	}
+
+	return s.residentRepo.IncrementTokenVersion(id)
+}
+
 func (s ResidentService) Delete(id string) error {
 	if id == "" {
 		return errs.MissingIDField

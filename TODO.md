@@ -29,7 +29,7 @@
 - [x] auth hole: `GET /api/resident/{id}/cars` passes the url id straight through, so any resident can list another resident's cars
 - [x] auth hole: residents can `PUT /api/car` with `amtParkingDaysUsed` and reset their own car's day counter. only admins should be able to set it
 - [x] auth hole: the password reset email link is just a normal access token (`createGmailMessage` calls `jwtService.NewAccess`), and `PUT /api/user/password` accepts any access token without the old password. its complecting "logged in" with "proved they own this email": a reset link is a 15 min full api session, and any stolen/borrowed session can change the password. give resets their own short-lived token type (own secret or `purpose` claim) only the reset endpoint accepts, and require the current password for logged-in password changes
-- [ ] bump the user's token_version of every successful password change
+- [x] bump the user's token_version of every successful password change
 - [ ] account enumeration leak: `SendResetPasswordEmail` returns `nil` for unknown ids, but for existing ids it builds a gmail client and sends the email before responding. so (1) existing ids respond noticeably slower, and (2) a gmail failure returns 500 for existing ids while unknown ids always get 200. resident ids follow a guessable pattern, so this is practical to scan. send the email in the background so the response doesn't depend on whether or how fast it's sent; log/metric the failures instead
 - [ ] account enumeration leak: `Login` returns `Unauthorized` for unknown ids before running bcrypt, so unknown ids respond much faster than wrong passwords (bcrypt is slow on purpose). for unknown ids, still run `bcrypt.CompareHashAndPassword` against a fixed dummy hash so both cases take the same time
 ## Mid priority
@@ -201,7 +201,7 @@
 - [✗] remove `highestVersion` variable from migrator.go (wont do bc dne anymore)
 - [✗] make sure only residents can change their password (now that the reset password endpoint will be merged with the editResident endpoint) (wont do bc this isn't the case)
 - [x] probably remove getters from config files, too verbose, not much benefit (it makes sense in theory but not in practice. when are you really going to accidentally override a config value? the answer is probably never)
-- [ ] increment token version on password reset
+- [x] increment token version on password reset (duplicate of the high-priority item above; done)
 - [ ] add expiration JWT time to constants
 - [✗] make python script also generate down migration file 
 - [✗] make python script add line to `migrations/000001_schemas.down.sql` to drop table

@@ -126,6 +126,17 @@ func (residentRepo ResidentRepo) AddToAmtParkingDaysUsed(id string, days int) er
 	return nil
 }
 
+func (residentRepo ResidentRepo) IncrementTokenVersion(id string) error {
+	const query = `UPDATE resident SET token_version = token_version + 1 WHERE id = $1`
+
+	_, err := residentRepo.driver.Exec(query, id)
+	if err != nil {
+		return fmt.Errorf("resident_repo.IncrementTokenVersion: %w: %v", storage.ErrDBExec, err)
+	}
+
+	return nil
+}
+
 func (residentRepo ResidentRepo) Create(resident models.Resident) error {
 	// cast *resident.UnlimDays to bool
 	unlimDays := false
