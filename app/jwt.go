@@ -18,12 +18,14 @@ var (
 type JWTService struct {
 	accessSecret  []byte
 	refreshSecret []byte
+	resetSecret   []byte
 }
 
 func NewJWTService(tokenConfig config.TokenConfig) JWTService {
 	return JWTService{
 		accessSecret:  []byte(tokenConfig.AccessSecret),
 		refreshSecret: []byte(tokenConfig.RefreshSecret),
+		resetSecret:   []byte(tokenConfig.ResetSecret),
 	}
 }
 
@@ -39,6 +41,11 @@ type AccessPayload struct {
 
 type refreshClaims struct {
 	User models.User `json:"user"`
+	jwt.RegisteredClaims
+}
+
+type resetPasswordClaims struct {
+	ID string `json:"id"`
 	jwt.RegisteredClaims
 }
 
@@ -82,6 +89,38 @@ func (jwtService JWTService) ParseAccess(tokenString string) (AccessPayload, err
 		return AccessPayload{}, ErrInvalidToken
 	} else {
 		return claims.Payload, nil
+	}
+}
+
+func (jwtService JWTService) NewResetPasswordToken(id string) (string, error) {
+	claims := resetPasswordClaims{
+		ID:               id,
+		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute * 15))},
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+
+	return token.SignedString(jwtService.resetSecret)
+}
+
+func (jwtService JWTService) ParseResetPasswordToken(tokenString string) (string, error) {
+	token, err := jwt.ParseWithClaims(tokenString, &resetPasswordClaims{}, func(token *jwt.Token) (any, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, errors.New("jwt: Not using SigningMethodHMAC")
+		}
+
+		return jwtService.resetSecret, nil
+	})
+	if err != nil {
+		return "", errs.Unauthorized
+	}
+
+	if claims, ok := token.Claims.(*resetPasswordClaims); !ok {
+		return "", ErrCastingJWTClaims
+	} else if !token.Valid {
+		return "", ErrInvalidToken
+	} else {
+		return claims.ID, nil
 	}
 }
 

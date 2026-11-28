@@ -110,9 +110,12 @@ func (h authHandler) sendResetPasswordEmail() http.HandlerFunc {
 	}
 }
 
-func (h authHandler) resetPassword() http.HandlerFunc {
+func (h authHandler) changePassword() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var payload struct{ Password string }
+		var payload struct {
+			OldPassword string
+			NewPassword string
+		}
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 			respondError(w, r, Malformed("password object"))
 			return
@@ -120,11 +123,31 @@ func (h authHandler) resetPassword() http.HandlerFunc {
 
 		accessPayload, err := ctxGetAccessPayload(r.Context())
 		if err != nil {
-			respondError(w, r, fmt.Errorf("auth_handler.resetPassword: error getting access payload: %w", err))
+			respondError(w, r, fmt.Errorf("auth_handler.changePassword: error getting access payload: %w", err))
 			return
 		}
 
-		if err := h.authService.ResetPassword(accessPayload.ID, payload.Password); err != nil {
+		if err := h.authService.ChangePassword(accessPayload.ID, payload.OldPassword, payload.NewPassword); err != nil {
+			respondError(w, r, err)
+			return
+		}
+
+		respondJSON(w, r, http.StatusOK, message{"Password has been successfully reset."})
+	}
+}
+
+func (h authHandler) resetPassword() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var payload struct {
+			Token       string
+			NewPassword string
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			respondError(w, r, Malformed("reset password object"))
+			return
+		}
+
+		if err := h.authService.ResetPassword(payload.Token, payload.NewPassword); err != nil {
 			respondError(w, r, err)
 			return
 		}

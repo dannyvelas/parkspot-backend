@@ -80,6 +80,7 @@ func newRouter(c config.Config, app app.App) (router *chi.Mux) {
 			anyoneRouter.Post("/logout", authHandler.logout())
 			anyoneRouter.Post("/refresh-tokens", authHandler.refreshTokens()) // needs to be here instead of userRouter. this is because user-router checks access tokens and an access token might be expired when this is called
 			anyoneRouter.Post("/password-reset-email", authHandler.sendResetPasswordEmail())
+			anyoneRouter.Post("/password-reset", authHandler.resetPassword())
 		})
 
 		r.Group(func(adminRouter chi.Router) {
@@ -114,7 +115,7 @@ func newRouter(c config.Config, app app.App) (router *chi.Mux) {
 
 		r.Group(func(userRouter chi.Router) {
 			userRouter.Use(authMiddleware.authenticate(models.AdminRole, models.SecurityRole, models.ResidentRole))
-			userRouter.Put("/user/password", authHandler.resetPassword())
+			userRouter.Put("/user/password", authHandler.changePassword())
 			userRouter.Get("/hello", sayHello())
 			userRouter.Get("/permits/all", permitHandler.get(models.AnyStatus))
 			userRouter.Get("/permits/active", permitHandler.get(models.ActiveStatus))

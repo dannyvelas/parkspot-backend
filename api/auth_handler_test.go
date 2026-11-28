@@ -206,6 +206,169 @@ func (suite *authRouterSuite) TestRefreshTokens_Positive() {
 	suite.NoError(err)
 }
 
+func (suite *authRouterSuite) login(id, password string) (app.Session, error) {
+	requestBody := fmt.Appendf(nil, `{"id":"%s","password":"%s"}`, id, password)
+	request, err := http.NewRequest("POST", suite.testServer.URL+"/api/login", bytes.NewBuffer(requestBody))
+	if err != nil {
+		return app.Session{}, err
+	}
+
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return app.Session{}, err
+	}
+	defer func() { _ = response.Body.Close() }()
+
+	if response.StatusCode != http.StatusOK {
+		return app.Session{}, fmt.Errorf("login returned unexpected status: %d", response.StatusCode)
+	}
+
+	var session app.Session
+	if err := json.NewDecoder(response.Body).Decode(&session); err != nil {
+		return app.Session{}, err
+	}
+
+	return session, nil
+}
+
+func (suite *authRouterSuite) TestChangePassword_Positive() {
+	resident := models.Resident{
+		ID:                 "B9999999",
+		FirstName:          "Change",
+		LastName:           "Password",
+		Phone:              "1234567890",
+		Email:              "change-password-positive@example.com",
+		Password:           "oldPassABC",
+		UnlimDays:          util.ToPtr(false),
+		AmtParkingDaysUsed: util.ToPtr(0),
+	}
+	_, err := suite.app.ResidentService.Create(resident)
+	suite.Require().NoError(err)
+
+	session, err := suite.login(resident.ID, resident.Password)
+	suite.Require().NoError(err)
+
+	requestBody := []byte(`{"oldPassword":"oldPassABC","newPassword":"newPassXYZ"}`)
+	request, err := http.NewRequest("PUT", suite.testServer.URL+"/api/user/password", bytes.NewBuffer(requestBody))
+	suite.Require().NoError(err)
+	request.Header.Set("Authorization", "Bearer "+session.AccessToken)
+
+	response, err := http.DefaultClient.Do(request)
+	suite.Require().NoError(err)
+	defer func() { _ = response.Body.Close() }()
+	suite.Equal(http.StatusOK, response.StatusCode)
+
+	_, err = suite.login(resident.ID, "newPassXYZ")
+	suite.NoError(err, "should be able to login with new password")
+
+	_, err = suite.login(resident.ID, resident.Password)
+	suite.Error(err, "should not be able to login with old password anymore")
+}
+
+func (suite *authRouterSuite) TestChangePassword_WrongOldPassword_Negative() {
+	resident := models.Resident{
+		ID:                 "B9999998",
+		FirstName:          "Change",
+		LastName:           "Password",
+		Phone:              "1234567890",
+		Email:              "change-password-negative@example.com",
+		Password:           "oldPassDEF",
+		UnlimDays:          util.ToPtr(false),
+		AmtParkingDaysUsed: util.ToPtr(0),
+	}
+	_, err := suite.app.ResidentService.Create(resident)
+	suite.Require().NoError(err)
+
+	session, err := suite.login(resident.ID, resident.Password)
+	suite.Require().NoError(err)
+
+	requestBody := []byte(`{"oldPassword":"wrongPassword","newPassword":"newPassXYZ"}`)
+	request, err := http.NewRequest("PUT", suite.testServer.URL+"/api/user/password", bytes.NewBuffer(requestBody))
+	suite.Require().NoError(err)
+	request.Header.Set("Authorization", "Bearer "+session.AccessToken)
+
+	response, err := http.DefaultClient.Do(request)
+	suite.Require().NoError(err)
+	defer func() { _ = response.Body.Close() }()
+	suite.Equal(http.StatusUnauthorized, response.StatusCode)
+
+	_, err = suite.login(resident.ID, resident.Password)
+	suite.NoError(err, "password should be unchanged")
+}
+
+func (suite *authRouterSuite) TestResetPassword_Positive() {
+	resident := models.Resident{
+		ID:                 "B9999997",
+		FirstName:          "Confirm",
+		LastName:           "Reset",
+		Phone:              "1234567890",
+		Email:              "confirm-reset-positive@example.com",
+		Password:           "oldPassGHI",
+		UnlimDays:          util.ToPtr(false),
+		AmtParkingDaysUsed: util.ToPtr(0),
+	}
+	_, err := suite.app.ResidentService.Create(resident)
+	suite.Require().NoError(err)
+
+	resetToken, err := suite.app.JWTService.NewResetPasswordToken(resident.ID)
+	suite.Require().NoError(err)
+
+	requestBody := fmt.Appendf(nil, `{"token":"%s","newPassword":"freshPassJKL"}`, resetToken)
+	request, err := http.NewRequest("POST", suite.testServer.URL+"/api/password-reset", bytes.NewBuffer(requestBody))
+	suite.Require().NoError(err)
+
+	response, err := http.DefaultClient.Do(request)
+	suite.Require().NoError(err)
+	defer func() { _ = response.Body.Close() }()
+	suite.Equal(http.StatusOK, response.StatusCode)
+
+	_, err = suite.login(resident.ID, "freshPassJKL")
+	suite.NoError(err, "should be able to login with the password set via the reset flow")
+}
+
+func (suite *authRouterSuite) TestResetPassword_InvalidToken_Negative() {
+	requestBody := []byte(`{"token":"garbage","newPassword":"x"}`)
+	request, err := http.NewRequest("POST", suite.testServer.URL+"/api/password-reset", bytes.NewBuffer(requestBody))
+	suite.Require().NoError(err)
+
+	response, err := http.DefaultClient.Do(request)
+	suite.Require().NoError(err)
+	defer func() { _ = response.Body.Close() }()
+	suite.Equal(http.StatusUnauthorized, response.StatusCode)
+}
+
+// TestResetToken_RejectedAsBearerAccessToken_Negative is the core regression test for this fix:
+// a password-reset token (the kind embedded in the reset email) must not work as a normal session token.
+func (suite *authRouterSuite) TestResetToken_RejectedAsBearerAccessToken_Negative() {
+	resetToken, err := suite.app.JWTService.NewResetPasswordToken(models.TestResident.ID)
+	suite.Require().NoError(err)
+
+	request, err := http.NewRequest("GET", suite.testServer.URL+"/api/hello", nil)
+	suite.Require().NoError(err)
+	request.Header.Set("Authorization", "Bearer "+resetToken)
+
+	response, err := http.DefaultClient.Do(request)
+	suite.Require().NoError(err)
+	defer func() { _ = response.Body.Close() }()
+	suite.Equal(http.StatusUnauthorized, response.StatusCode)
+}
+
+// TestNormalAccessToken_RejectedAtPasswordResetEndpoint_Negative is the symmetric check: a normal
+// login session token must not be usable to drive the reset-confirmation flow either.
+func (suite *authRouterSuite) TestNormalAccessToken_RejectedAtPasswordResetEndpoint_Negative() {
+	session, err := suite.login(models.TestResident.ID, models.TestResident.Password)
+	suite.Require().NoError(err)
+
+	requestBody := fmt.Appendf(nil, `{"token":"%s","newPassword":"x"}`, session.AccessToken)
+	request, err := http.NewRequest("POST", suite.testServer.URL+"/api/password-reset", bytes.NewBuffer(requestBody))
+	suite.Require().NoError(err)
+
+	response, err := http.DefaultClient.Do(request)
+	suite.Require().NoError(err)
+	defer func() { _ = response.Body.Close() }()
+	suite.Equal(http.StatusUnauthorized, response.StatusCode)
+}
+
 // helpers
 func checkAccessToken(jwtService app.JWTService, token string, expectedUser models.User) error {
 	if token == "" {
