@@ -140,6 +140,11 @@ func (h carHandler) edit() http.HandlerFunc {
 			return
 		}
 
+		if accessPayload.Role == models.ResidentRole && editCarReq.AmtParkingDaysUsed != nil {
+			respondError(w, r, errs.NewUnauthorized("resident cannot set amtParkingDaysUsed of a car"))
+			return
+		}
+
 		car, err := h.carService.Update(editCarReq)
 		if err != nil {
 			respondError(w, r, err)
