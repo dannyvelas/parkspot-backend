@@ -265,6 +265,59 @@ func (suite *authRouterSuite) TestChangePassword_Positive() {
 	suite.Error(err, "should not be able to login with old password anymore")
 }
 
+func (suite *authRouterSuite) TestChangePassword_RevokesOldRefreshTokens() {
+	resident := models.Resident{
+		ID:                 "B9999996",
+		FirstName:          "Change",
+		LastName:           "Password",
+		Phone:              "1234567890",
+		Email:              "change-password-revokes-refresh@example.com",
+		Password:           "oldPassJKL",
+		UnlimDays:          util.ToPtr(false),
+		AmtParkingDaysUsed: util.ToPtr(0),
+	}
+	_, err := suite.app.ResidentService.Create(resident)
+	suite.Require().NoError(err)
+
+	loginRequestBody := fmt.Appendf(nil, `{"id":"%s","password":"%s"}`, resident.ID, resident.Password)
+	loginRequest, err := http.NewRequest("POST", suite.testServer.URL+"/api/login", bytes.NewBuffer(loginRequestBody))
+	suite.Require().NoError(err)
+
+	loginResponse, err := http.DefaultClient.Do(loginRequest)
+	suite.Require().NoError(err)
+	defer func() { _ = loginResponse.Body.Close() }()
+	suite.Require().Equal(http.StatusOK, loginResponse.StatusCode)
+
+	var session app.Session
+	suite.Require().NoError(json.NewDecoder(loginResponse.Body).Decode(&session))
+
+	cookieIndex := util.Find(loginResponse.Cookies(), func(cookie *http.Cookie) bool {
+		return cookie.Name == config.RefreshCookieKey
+	})
+	suite.Require().NotEqual(-1, cookieIndex, "expected a refresh token cookie from login")
+	oldRefreshCookie := loginResponse.Cookies()[cookieIndex]
+
+	changeRequestBody := []byte(`{"oldPassword":"oldPassJKL","newPassword":"newPassMNO"}`)
+	changeRequest, err := http.NewRequest("PUT", suite.testServer.URL+"/api/user/password", bytes.NewBuffer(changeRequestBody))
+	suite.Require().NoError(err)
+	changeRequest.Header.Set("Authorization", "Bearer "+session.AccessToken)
+
+	changeResponse, err := http.DefaultClient.Do(changeRequest)
+	suite.Require().NoError(err)
+	defer func() { _ = changeResponse.Body.Close() }()
+	suite.Require().Equal(http.StatusOK, changeResponse.StatusCode)
+
+	refreshRequest, err := http.NewRequest("POST", suite.testServer.URL+"/api/refresh-tokens", bytes.NewBuffer([]byte{}))
+	suite.Require().NoError(err)
+	refreshRequest.AddCookie(oldRefreshCookie)
+
+	refreshResponse, err := http.DefaultClient.Do(refreshRequest)
+	suite.Require().NoError(err)
+	defer func() { _ = refreshResponse.Body.Close() }()
+	suite.Equal(http.StatusUnauthorized, refreshResponse.StatusCode,
+		"a refresh token issued before the password change should be rejected afterward")
+}
+
 func (suite *authRouterSuite) TestChangePassword_WrongOldPassword_Negative() {
 	resident := models.Resident{
 		ID:                 "B9999998",

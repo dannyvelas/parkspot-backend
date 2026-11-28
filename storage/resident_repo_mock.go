@@ -53,6 +53,19 @@ func (residentRepoMock *ResidentRepoMock) AddToAmtParkingDaysUsed(id string, day
 	return nil
 }
 
+func (residentRepoMock *ResidentRepoMock) IncrementTokenVersion(id string) error {
+	i := util.Find(residentRepoMock.residents, func(resident models.Resident) bool {
+		return resident.ID == id
+	})
+	if i == -1 {
+		return NewNotFound("resident")
+	}
+	resident := &residentRepoMock.residents[i]
+
+	*resident.TokenVersion = *resident.TokenVersion + 1
+	return nil
+}
+
 func (residentRepoMock *ResidentRepoMock) Create(resident models.Resident) error {
 	// cast *resident.UnlimDays to bool
 	if resident.UnlimDays == nil {

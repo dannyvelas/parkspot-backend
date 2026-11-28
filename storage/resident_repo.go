@@ -13,4 +13,5 @@ type ResidentRepo interface {
 	Create(resident models.Resident) error
 	Delete(residentID string) error
 	Update(residentFields models.Resident) error
+	IncrementTokenVersion(id string) error
 }

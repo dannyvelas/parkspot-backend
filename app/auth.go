@@ -170,8 +170,10 @@ func (a AuthService) setPassword(id, newPass string) error {
 		return errs.EmptyFields("password")
 	}
 
+	isAdmin := models.IsResidentID(id) != nil
+
 	var err error
-	if resCheckErr := models.IsResidentID(id); resCheckErr != nil {
+	if isAdmin {
 		_, err = a.adminService.Update(models.Admin{ID: id, Password: newPass})
 	} else {
 		_, err = a.residentService.Update(models.Resident{ID: id, Password: newPass})
@@ -179,6 +181,17 @@ func (a AuthService) setPassword(id, newPass string) error {
 
 	if err != nil {
 		return fmt.Errorf("authService.setPassword: error updating password: %w", err)
+	}
+
+	// invalidate any other outstanding sessions now that the password has changed
+	if isAdmin {
+		err = a.adminService.IncrementTokenVersion(id)
+	} else {
+		err = a.residentService.IncrementTokenVersion(id)
+	}
+
+	if err != nil {
+		return fmt.Errorf("authService.setPassword: error incrementing token version: %w", err)
 	}
 
 	return nil
