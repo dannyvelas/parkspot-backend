@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/dannyvelas/parkspot-backend/app"
+	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/util"
 	"github.com/go-chi/chi/v5"
@@ -53,9 +54,22 @@ func (h permitHandler) get(status models.Status) http.HandlerFunc {
 func (h permitHandler) getOne() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := util.ToPosInt(chi.URLParam(r, "id"))
+
+		ctx := r.Context()
+		accessPayload, err := ctxGetAccessPayload(ctx)
+		if err != nil {
+			respondError(w, r, fmt.Errorf("permit_handler.getOne: error getting access payload: %w", err))
+			return
+		}
+
 		permit, err := h.permitService.GetOne(id)
 		if err != nil {
 			respondError(w, r, err)
+			return
+		}
+
+		if accessPayload.Role == models.ResidentRole && permit.ResidentID != accessPayload.ID {
+			respondError(w, r, errs.NewUnauthorized("resident cannot view permit of another resident"))
 			return
 		}
 

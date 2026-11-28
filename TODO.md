@@ -25,7 +25,7 @@
 - [x] (DEPLOY) change backend api url from api.lasvistas.parkspotapp.com to api.parkspotapp.com
 - [x] (DEPLOY) add dev deploys to dev.api.parkspotapp.com and dev.parkspotapp.com
 - [x] give admins the power to be able to change car colors 
-- [ ] auth hole: `GET /api/permit/{id}` has no ownership check, so any resident can read any permit by id
+- [x] auth hole: `GET /api/permit/{id}` has no ownership check, so any resident can read any permit by id
 - [ ] auth hole: `GET /api/resident/{id}/cars` passes the url id straight through, so any resident can list another resident's cars
 - [ ] auth hole: residents can `PUT /api/car` with `amtParkingDaysUsed` and reset their own car's day counter. only admins should be able to set it
 - [ ] auth hole: the password reset email link is just a normal access token (`createGmailMessage` calls `jwtService.NewAccess`), and `PUT /api/user/password` accepts any access token without the old password. its complecting "logged in" with "proved they own this email": a reset link is a 15 min full api session, and any stolen/borrowed session can change the password. give resets their own short-lived token type (own secret or `purpose` claim) only the reset endpoint accepts, and require the current password for logged-in password changes
@@ -107,7 +107,7 @@
   - When do permits tend to be created more on a weekly basis?
   - What requests are the most popular? is it editing permits? creating permits? adding visitors? creating cars? resetting passwords?
 - [x] create grafana dashboard with metrics above
-- [ ] add alerts for errors from the outside. not just errors that we detect in code (e.g. alerts like api.park-spot.co is down, or file wasn't created etc)
+- [x] add alerts for errors from the outside. not just errors that we detect in code (e.g. alerts like api.park-spot.co is down, or file wasn't created etc)
 - [ ] i think the quota_ledger design needs another look. admins should be able to set a given resident's days to an exact number, instead of saying +5 days, -4 days or whatever.
 - [ ] probably get rid of endoftime. this seems hacky
 - [ ] make all expected errors a variant type. e.g. make them be defined without a message or http status. the respondError function can unpack them and decide what http status code to use and how to present it. its complecting to make all packages in the codebase think about HTTP.
