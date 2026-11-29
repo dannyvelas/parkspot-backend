@@ -23,7 +23,3 @@ func EmptyFields(fields string) *APIErr {
 func InvalidFields(fields string) *APIErr {
 	return NewAPIErr(http.StatusBadRequest, "One or more invalid fields: "+fields)
 }
-
-func AllEditFieldsEmpty(fields string) *APIErr {
-	return NewAPIErr(http.StatusBadRequest, fmt.Sprintf("All edit fields (%s) cannot be empty", fields))
-}

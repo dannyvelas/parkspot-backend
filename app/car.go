@@ -80,7 +80,7 @@ func (s CarService) Update(updatedFields models.Car) (models.Car, error) {
 		return models.Car{}, errs.IDNotUUID
 	}
 	if updatedFields.LicensePlate == "" && updatedFields.Color == "" && updatedFields.Make == "" && updatedFields.Model == "" && updatedFields.AmtParkingDaysUsed == nil {
-		return models.Car{}, errs.AllEditFieldsEmpty("licensePlate, color, make, model, amtParkingDaysUsed")
+		return models.Car{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model, amtParkingDaysUsed"}
 	}
 	if err := validator.EditCar.Run(updatedFields); err != nil {
 		return models.Car{}, err

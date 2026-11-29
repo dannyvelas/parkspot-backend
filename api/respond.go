@@ -89,6 +89,9 @@ func expectedResponse(exp app.Expected) (statusCode int, message string, ok bool
 	case app.AlreadyExists:
 		return http.StatusBadRequest, e.Resource + " already exists", true
 
+	case app.AllEditFieldsEmpty:
+		return http.StatusBadRequest, fmt.Sprintf("All edit fields (%s) cannot be empty", e.Fields), true
+
 	case app.EntityDaysTooLong:
 		entityLower := cases.Lower(language.English).String(e.Entity)
 		entityTitle := cases.Title(language.English).String(e.Entity)
