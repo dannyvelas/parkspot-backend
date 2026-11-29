@@ -57,7 +57,7 @@ func (s ResidentService) Update(desiredResident models.Resident) (models.Residen
 	if desiredResident.FirstName == "" && desiredResident.LastName == "" &&
 		desiredResident.Phone == "" && desiredResident.Email == "" && desiredResident.Password == "" &&
 		desiredResident.UnlimDays == nil && desiredResident.AmtParkingDaysUsed == nil {
-		return models.Resident{}, errs.AllEditFieldsEmpty("firstName, lastName, phone, email, unlimDays, amtParkingDaysUsed")
+		return models.Resident{}, AllEditFieldsEmpty{Fields: "firstName, lastName, phone, email, unlimDays, amtParkingDaysUsed"}
 	}
 
 	if err := validator.EditResident.Run(desiredResident); err != nil {

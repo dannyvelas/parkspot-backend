@@ -80,6 +80,13 @@ func (e PermitPlusEntityDaysTooLong) Error() string {
 }
 func (PermitPlusEntityDaysTooLong) expected() {}
 
+type AllEditFieldsEmpty struct {
+	Fields string
+}
+
+func (e AllEditFieldsEmpty) Error() string { return "all edit fields (" + e.Fields + ") are empty" }
+func (AllEditFieldsEmpty) expected()       {}
+
 var (
 	ErrResidentQuotaFieldsNil = errs.NewSentinel("ErrResidentQuotaFieldsNil", "resident's UnlimDays or AmtParkingDaysUsed is nil")
 	ErrJWTGenerating          = errs.NewSentinel("ErrJWTGenerating", "error generating JWT")

@@ -125,7 +125,7 @@ func (s PermitService) Update(updatedFields models.Permit) (models.Permit, error
 		return models.Permit{}, errs.MissingIDField
 	}
 	if updatedFields.LicensePlate == "" && updatedFields.Color == "" && updatedFields.Make == "" && updatedFields.Model == "" {
-		return models.Permit{}, errs.AllEditFieldsEmpty("licensePlate, color, make, model")
+		return models.Permit{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model"}
 	}
 	{
 		car := models.Car{LicensePlate: updatedFields.LicensePlate, Color: updatedFields.Color, Make: updatedFields.Make, Model: updatedFields.Model}
