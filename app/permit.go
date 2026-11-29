@@ -157,7 +157,7 @@ func (s PermitService) populatePermitCarFields(p models.Permit, residentUnlimDay
 		if p.CarID != "" {
 			// the caller asked for a specific, pre-existing car that doesn't exist:
 			// this is an error, not a signal to create a new car
-			return models.Permit{}, CarForPermitDNE
+			return models.Permit{}, CarForPermitDNE{}
 		}
 
 		// otherwise, we will create a new car for this permit
@@ -203,7 +203,7 @@ func (s PermitService) validateCar(p models.Permit, c models.Car, residentUnlimD
 	if err != nil {
 		return fmt.Errorf("error getting active of car during dates in permitRepo: %w", err)
 	} else if len(carActivePermitsDuring) != 0 {
-		return CarActivePermit
+		return CarActivePermit{}
 	}
 
 	// if this is an exception, or if this resident has unlimited days,
@@ -224,7 +224,7 @@ func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permi
 	if err != nil {
 		return models.Resident{}, fmt.Errorf("error getting one from resident repo: %w", err)
 	} else if len(residents) == 0 {
-		return models.Resident{}, ResidentForPermitDNE
+		return models.Resident{}, ResidentForPermitDNE{}
 	}
 	resident := residents[0]
 
@@ -234,7 +234,7 @@ func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permi
 	}
 
 	if permitLength > config.MaxPermitLength {
-		return models.Resident{}, PermitTooLong
+		return models.Resident{}, PermitTooLong{MaxDays: config.MaxPermitLength}
 	}
 
 	residentActivePermitsDuring, err := s.permitRepo.SelectWhere(
@@ -244,7 +244,7 @@ func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permi
 	if err != nil {
 		return models.Resident{}, fmt.Errorf("error getting active of resident during dates in permitRepo: %w", err)
 	} else if len(residentActivePermitsDuring) >= 2 {
-		return models.Resident{}, ResidentTwoActivePermits
+		return models.Resident{}, ResidentTwoActivePermits{}
 	}
 
 	if resident.UnlimDays == nil || resident.AmtParkingDaysUsed == nil {
@@ -253,9 +253,17 @@ func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permi
 
 	if !*resident.UnlimDays {
 		if *resident.AmtParkingDaysUsed >= config.MaxParkingDays {
-			return models.Resident{}, EntityDaysTooLong("resident", *resident.AmtParkingDaysUsed)
+			return models.Resident{}, EntityDaysTooLong{
+				Entity:      "resident",
+				AmtDaysUsed: *resident.AmtParkingDaysUsed,
+				MaxDays:     config.MaxParkingDays,
+			}
 		} else if *resident.AmtParkingDaysUsed+permitLength > config.MaxParkingDays {
-			return models.Resident{}, PermitPlusEntityDaysTooLong("resident", *resident.AmtParkingDaysUsed)
+			return models.Resident{}, PermitPlusEntityDaysTooLong{
+				Entity:      "resident",
+				AmtDaysUsed: *resident.AmtParkingDaysUsed,
+				MaxDays:     config.MaxParkingDays,
+			}
 		}
 	}
 

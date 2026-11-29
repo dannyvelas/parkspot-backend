@@ -54,11 +54,10 @@ func (suite *residentTestSuite) TestCreate_ResidentDuplicateEmail_Negative() {
 	_, err = suite.residentService.Create(residentSameEmail)
 	require.NotNil(suite.T(), err, "successfully created resident with duplicate email when it shouldn't have")
 
-	var apiErr *errs.APIErr
-	require.ErrorAs(suite.T(), err, &apiErr, "unexpected error: %v", err)
+	var got AlreadyExists
+	require.ErrorAs(suite.T(), err, &got, "unexpected error: %v", err)
 
-	suite.Equal(http.StatusBadRequest, apiErr.StatusCode, "Expected bad request got: %d", apiErr.StatusCode)
-	suite.Contains(apiErr.Error(), "email") // assert bad request happened bc of email
+	suite.Contains(got.Resource, "email") // assert bad request happened bc of email
 }
 
 func (suite *residentTestSuite) TestEdit_Resident_Positive() {
