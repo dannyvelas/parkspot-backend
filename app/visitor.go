@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
@@ -45,9 +44,6 @@ func (s VisitorService) Get(status models.Status, limit, page int, search, resid
 }
 
 func (s VisitorService) GetOne(id string) (models.Visitor, error) {
-	if id == "" {
-		return models.Visitor{}, errs.MissingIDField
-	}
 	return s.visitorRepo.GetOne(id)
 }
 
@@ -70,8 +66,5 @@ func (s VisitorService) Create(desiredVisitor models.Visitor) (models.Visitor, e
 }
 
 func (s VisitorService) Delete(id string) error {
-	if id == "" {
-		return errs.MissingIDField
-	}
 	return s.visitorRepo.Delete(id)
 }

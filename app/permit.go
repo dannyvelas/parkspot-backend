@@ -55,18 +55,10 @@ func (s PermitService) GetAll(status models.Status, limit, page int, reversed bo
 }
 
 func (s PermitService) GetOne(id int) (models.Permit, error) {
-	if id == 0 {
-		return models.Permit{}, errs.MissingIDField
-	}
-
 	return s.permitRepo.GetOne(id)
 }
 
 func (s PermitService) Delete(id int) error {
-	if id == 0 {
-		return errs.MissingIDField
-	}
-
 	permit, err := s.permitRepo.GetOne(id)
 	if err != nil {
 		return err
@@ -121,9 +113,6 @@ func (s PermitService) Create(desiredPermit models.Permit) (models.Permit, error
 }
 
 func (s PermitService) Update(updatedFields models.Permit) (models.Permit, error) {
-	if updatedFields.ID == 0 {
-		return models.Permit{}, errs.MissingIDField
-	}
 	if updatedFields.LicensePlate == "" && updatedFields.Color == "" && updatedFields.Make == "" && updatedFields.Model == "" {
 		return models.Permit{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model"}
 	}
@@ -216,10 +205,6 @@ func (s PermitService) validateCar(p models.Permit, c models.Car, residentUnlimD
 }
 
 func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permitLength int) (models.Resident, error) {
-	if err := models.IsResidentID(desiredPermit.ResidentID); err != nil {
-		return models.Resident{}, errs.InvalidResID
-	}
-
 	residents, err := s.residentRepo.SelectWhere(models.Resident{ID: desiredPermit.ResidentID})
 	if err != nil {
 		return models.Resident{}, fmt.Errorf("error getting one from resident repo: %w", err)

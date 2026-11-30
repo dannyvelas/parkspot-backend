@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/models/validator"
 	"github.com/dannyvelas/parkspot-backend/storage"
@@ -22,10 +21,6 @@ func NewAdminService(adminRepo storage.AdminRepo) AdminService {
 }
 
 func (s AdminService) GetOne(id string) (models.Admin, error) {
-	if id == "" {
-		return models.Admin{}, errs.MissingIDField
-	}
-
 	admin, err := s.adminRepo.GetOne(id)
 	if err != nil {
 		return models.Admin{}, err
@@ -58,10 +53,6 @@ func (s AdminService) Update(desiredAdmin models.Admin) (models.Admin, error) {
 }
 
 func (s AdminService) IncrementTokenVersion(id string) error {
-	if id == "" {
-		return errs.MissingIDField
-	}
-
 	return s.adminRepo.IncrementTokenVersion(id)
 }
 

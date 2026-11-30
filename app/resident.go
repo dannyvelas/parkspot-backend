@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/models/validator"
 	"github.com/dannyvelas/parkspot-backend/storage"
@@ -42,17 +41,10 @@ func (s ResidentService) GetAll(limit, page int, search string) (models.ListWith
 }
 
 func (s ResidentService) GetOne(id string) (models.Resident, error) {
-	if id == "" {
-		return models.Resident{}, errs.MissingIDField
-	}
-
 	return s.residentRepo.GetOne(id)
 }
 
 func (s ResidentService) Update(desiredResident models.Resident) (models.Resident, error) {
-	if desiredResident.ID == "" {
-		return models.Resident{}, errs.MissingIDField
-	}
 	// this check goes here; not in `validator.EditResident` bc this err is mut. exclusive w those errs
 	if desiredResident.FirstName == "" && desiredResident.LastName == "" &&
 		desiredResident.Phone == "" && desiredResident.Email == "" && desiredResident.Password == "" &&
@@ -87,18 +79,10 @@ func (s ResidentService) Update(desiredResident models.Resident) (models.Residen
 }
 
 func (s ResidentService) IncrementTokenVersion(id string) error {
-	if id == "" {
-		return errs.MissingIDField
-	}
-
 	return s.residentRepo.IncrementTokenVersion(id)
 }
 
 func (s ResidentService) Delete(id string) error {
-	if id == "" {
-		return errs.MissingIDField
-	}
-
 	return s.residentRepo.Delete(id)
 }
 

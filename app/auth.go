@@ -164,9 +164,7 @@ func (a AuthService) ChangePassword(id, oldPassword, newPassword string) error {
 }
 
 func (a AuthService) setPassword(id, newPass string) error {
-	if id == "" {
-		return errs.MissingIDField
-	} else if newPass == "" {
+	if newPass == "" {
 		return errs.EmptyFields("password")
 	}
 

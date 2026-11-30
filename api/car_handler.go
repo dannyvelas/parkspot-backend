@@ -55,7 +55,7 @@ func (h carHandler) deleteOne() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := chi.URLParam(r, "id")
 		if !util.IsUUIDV4(id) {
-			respondError(w, r, errs.IDNotUUID)
+			respondError(w, r, IDNotUUID)
 			return
 		}
 
@@ -95,7 +95,13 @@ func (h carHandler) getOne() http.HandlerFunc {
 			return
 		}
 
-		car, err := h.carService.GetOne(chi.URLParam(r, "id"))
+		id := chi.URLParam(r, "id")
+		if !util.IsUUIDV4(id) {
+			respondError(w, r, IDNotUUID)
+			return
+		}
+
+		car, err := h.carService.GetOne(id)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -118,7 +124,7 @@ func (h carHandler) edit() http.HandlerFunc {
 			return
 		}
 		if !util.IsUUIDV4(editCarReq.ID) {
-			respondError(w, r, errs.IDNotUUID)
+			respondError(w, r, IDNotUUID)
 			return
 		}
 
@@ -193,7 +199,7 @@ func (h carHandler) getOfResident() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		residentID := chi.URLParam(r, "id")
 		if residentID == "" {
-			respondError(w, r, errs.MissingIDField)
+			respondError(w, r, MissingIDField)
 			return
 		}
 

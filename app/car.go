@@ -8,7 +8,6 @@ import (
 	"github.com/dannyvelas/parkspot-backend/models/validator"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
-	"github.com/dannyvelas/parkspot-backend/util"
 )
 
 type CarService struct {
@@ -48,12 +47,6 @@ func (s CarService) GetAll(limit, page int, reversed bool, search, residentID st
 }
 
 func (s CarService) GetOne(id string) (models.Car, error) {
-	if id == "" {
-		return models.Car{}, errs.MissingIDField
-	}
-	if !util.IsUUIDV4(id) {
-		return models.Car{}, errs.IDNotUUID
-	}
 	return s.carRepo.GetOne(id)
 }
 
@@ -66,19 +59,10 @@ func (s CarService) GetOneByLicensePlate(licensePlate string) (models.Car, error
 }
 
 func (s CarService) Delete(id string) error {
-	if id == "" {
-		return errs.MissingIDField
-	}
 	return s.carRepo.Delete(id)
 }
 
 func (s CarService) Update(updatedFields models.Car) (models.Car, error) {
-	if updatedFields.ID == "" {
-		return models.Car{}, errs.MissingIDField
-	}
-	if !util.IsUUIDV4(updatedFields.ID) {
-		return models.Car{}, errs.IDNotUUID
-	}
 	if updatedFields.LicensePlate == "" && updatedFields.Color == "" && updatedFields.Make == "" && updatedFields.Model == "" && updatedFields.AmtParkingDaysUsed == nil {
 		return models.Car{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model, amtParkingDaysUsed"}
 	}
