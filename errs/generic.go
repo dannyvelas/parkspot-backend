@@ -5,9 +5,7 @@ import (
 	"net/http"
 )
 
-var (
-	Unauthorized = NewAPIErr(http.StatusUnauthorized, "unauthorized")
-)
+var Unauthorized = NewAPIErr(http.StatusUnauthorized, "unauthorized")
 
 func NewUnauthorized(message string) *APIErr {
 	return &APIErr{http.StatusUnauthorized, fmt.Errorf("%s %w", message, Unauthorized)}
