@@ -87,7 +87,7 @@ func (h visitorHandler) deleteOne() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := chi.URLParam(r, "id")
 		if !util.IsUUIDV4(id) {
-			respondError(w, r, errs.IDNotUUID)
+			respondError(w, r, IDNotUUID)
 			return
 		}
 

@@ -1,6 +1,7 @@
 package validator
 
 import (
+	"errors"
 	"regexp"
 	"strings"
 
@@ -78,10 +79,12 @@ func (v carValidator) Run(car models.Car) *errs.APIErr {
 	return nil
 }
 
+var errCarIDNotUUID = errors.New("ID field is not a UUID")
+
 func validateCarID(carID string) error {
 	// ID field is optional, but if provided, ensure it is UUID
 	if carID != "" && !util.IsUUIDV4(carID) {
-		return errs.IDNotUUID
+		return errCarIDNotUUID
 	}
 	return nil
 }

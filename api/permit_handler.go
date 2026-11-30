@@ -54,6 +54,10 @@ func (h permitHandler) get(status models.Status) http.HandlerFunc {
 func (h permitHandler) getOne() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := util.ToPosInt(chi.URLParam(r, "id"))
+		if id == 0 {
+			respondError(w, r, MissingIDField)
+			return
+		}
 
 		ctx := r.Context()
 		accessPayload, err := ctxGetAccessPayload(ctx)
@@ -107,6 +111,15 @@ func (h permitHandler) create() http.HandlerFunc {
 			}
 		}
 
+		if models.IsResidentID(newPermitReq.ResidentID) != nil {
+			respondError(w, r, InvalidResID)
+			return
+		}
+		if newPermitReq.CarID != "" && !util.IsUUIDV4(newPermitReq.CarID) {
+			respondError(w, r, IDNotUUID)
+			return
+		}
+
 		createdPermit, err := h.permitService.Create(newPermitReq)
 		if err != nil {
 			respondError(w, r, err)
@@ -120,6 +133,11 @@ func (h permitHandler) create() http.HandlerFunc {
 func (h permitHandler) deleteOne() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := util.ToPosInt(chi.URLParam(r, "id"))
+		if id == 0 {
+			respondError(w, r, MissingIDField)
+			return
+		}
+
 		err := h.permitService.Delete(id)
 		if err != nil {
 			respondError(w, r, err)
@@ -135,6 +153,10 @@ func (h permitHandler) edit() http.HandlerFunc {
 		var editPermitReq models.Permit
 		if err := json.NewDecoder(r.Body).Decode(&editPermitReq); err != nil {
 			respondError(w, r, Malformed("EditPermitReq"))
+			return
+		}
+		if editPermitReq.ID == 0 {
+			respondError(w, r, MissingIDField)
 			return
 		}
 

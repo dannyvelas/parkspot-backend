@@ -40,7 +40,13 @@ func (h residentHandler) getAll() http.HandlerFunc {
 
 func (h residentHandler) getOne() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		resident, err := h.residentService.GetOne(chi.URLParam(r, "id"))
+		id := chi.URLParam(r, "id")
+		if id == "" {
+			respondError(w, r, MissingIDField)
+			return
+		}
+
+		resident, err := h.residentService.GetOne(id)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -58,6 +64,10 @@ func (h residentHandler) edit() http.HandlerFunc {
 			return
 		}
 
+		if editResidentReq.ID == "" {
+			respondError(w, r, MissingIDField)
+			return
+		}
 		if editResidentReq.Password != "" {
 			respondError(w, r, BadRequest("Resident passwords cannot be edited. These can only be changed if a resident requests a password reset."))
 			return
@@ -75,7 +85,13 @@ func (h residentHandler) edit() http.HandlerFunc {
 
 func (h residentHandler) deleteOne() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := h.residentService.Delete(chi.URLParam(r, "id")); err != nil {
+		id := chi.URLParam(r, "id")
+		if id == "" {
+			respondError(w, r, MissingIDField)
+			return
+		}
+
+		if err := h.residentService.Delete(id); err != nil {
 			respondError(w, r, err)
 			return
 		}

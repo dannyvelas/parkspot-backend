@@ -6,10 +6,7 @@ import (
 )
 
 var (
-	Unauthorized   = NewAPIErr(http.StatusUnauthorized, "unauthorized")
-	MissingIDField = NewAPIErr(http.StatusBadRequest, "ID field is required but missing")
-	IDNotUUID      = NewAPIErr(http.StatusBadRequest, "ID field is not a UUID")
-	InvalidResID   = NewAPIErr(http.StatusBadRequest, "ResidentID must start be a 'B' or a 'T', followed by 7 numbers")
+	Unauthorized = NewAPIErr(http.StatusUnauthorized, "unauthorized")
 )
 
 func NewUnauthorized(message string) *APIErr {

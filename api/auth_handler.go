@@ -38,6 +38,11 @@ func (h authHandler) login() http.HandlerFunc {
 			return
 		}
 
+		if credentials.ID == "" {
+			respondError(w, r, MissingIDField)
+			return
+		}
+
 		session, refreshToken, err := h.authService.Login(credentials.ID, credentials.Password)
 		if err != nil {
 			respondError(w, r, err)
