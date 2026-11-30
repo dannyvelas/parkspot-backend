@@ -12,7 +12,7 @@ import (
 
 type carValidator struct {
 	validateIDFn      func(string) error
-	validateResIDFn   func(string) error
+	validateResIDFn   func(string) bool
 	licensePlateRe    *regexp.Regexp
 	colorRe           *regexp.Regexp
 	makeModelRe       *regexp.Regexp
@@ -47,8 +47,8 @@ func (v carValidator) Run(car models.Car) *errs.APIErr {
 		}
 	}
 	if v.validateResIDFn != nil {
-		if err := v.validateResIDFn(car.ResidentID); err != nil {
-			errors = append(errors, err.Error())
+		if !v.validateResIDFn(car.ResidentID) {
+			errors = append(errors, "ResidentID must start be a 'B' or a 'T', followed by 7 numbers")
 		}
 	}
 	if !v.licensePlateRe.MatchString(car.LicensePlate) {

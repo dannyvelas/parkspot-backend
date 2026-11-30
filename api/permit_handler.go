@@ -111,7 +111,7 @@ func (h permitHandler) create() http.HandlerFunc {
 			}
 		}
 
-		if models.IsResidentID(newPermitReq.ResidentID) != nil {
+		if !models.IsResidentID(newPermitReq.ResidentID) {
 			respondError(w, r, InvalidResID)
 			return
 		}

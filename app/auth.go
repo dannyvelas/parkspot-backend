@@ -168,13 +168,11 @@ func (a AuthService) setPassword(id, newPass string) error {
 		return errs.EmptyFields("password")
 	}
 
-	isAdmin := models.IsResidentID(id) != nil
-
 	var err error
-	if isAdmin {
-		_, err = a.adminService.Update(models.Admin{ID: id, Password: newPass})
-	} else {
+	if models.IsResidentID(id) {
 		_, err = a.residentService.Update(models.Resident{ID: id, Password: newPass})
+	} else {
+		_, err = a.adminService.Update(models.Admin{ID: id, Password: newPass})
 	}
 
 	if err != nil {
@@ -182,10 +180,10 @@ func (a AuthService) setPassword(id, newPass string) error {
 	}
 
 	// invalidate any other outstanding sessions now that the password has changed
-	if isAdmin {
-		err = a.adminService.IncrementTokenVersion(id)
-	} else {
+	if models.IsResidentID(id) {
 		err = a.residentService.IncrementTokenVersion(id)
+	} else {
+		err = a.adminService.IncrementTokenVersion(id)
 	}
 
 	if err != nil {
@@ -257,9 +255,9 @@ func (a AuthService) getUser(id string) (models.Loginable, error) {
 	// but adminService and residentService cannot implement the GetOne function
 	// because they return different types (models.Admin) and (models.User).
 	// and, go mandates that structs must return the same exact type to implement a common interface
-	if resCheckErr := models.IsResidentID(id); resCheckErr != nil {
-		return a.adminService.GetOne(id)
-	} else {
+	if models.IsResidentID(id) {
 		return a.residentService.GetOne(id)
+	} else {
+		return a.adminService.GetOne(id)
 	}
 }

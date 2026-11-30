@@ -36,8 +36,8 @@ var (
 func (v residentValidator) Run(resident models.Resident) *errs.APIErr {
 	var errors []string
 
-	if err := models.IsResidentID(resident.ID); err != nil {
-		errors = append(errors, err.Error())
+	if !models.IsResidentID(resident.ID) {
+		errors = append(errors, "ResidentID must start be a 'B' or a 'T', followed by 7 numbers")
 	}
 	if !v.firstLastRe.MatchString(resident.FirstName) {
 		errors = append(errors, "first name can only be alphabetic letters and spaces")

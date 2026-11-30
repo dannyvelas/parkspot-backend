@@ -1,7 +1,6 @@
 package models
 
 import (
-	"errors"
 	"regexp"
 )
 
@@ -49,12 +48,6 @@ func (m Resident) AsUser() User {
 	return NewUser(m.ID, m.FirstName, m.LastName, m.Email, ResidentRole, *m.TokenVersion)
 }
 
-var errInvalidResidentIDFormat = errors.New("ResidentID must start be a 'B' or a 'T', followed by 7 numbers")
-
-func IsResidentID(s string) error {
-	if !regexp.MustCompile(`^(B|T)\d{7}$`).MatchString(s) {
-		return errInvalidResidentIDFormat
-	}
-
-	return nil
+func IsResidentID(s string) bool {
+	return regexp.MustCompile(`^(B|T)\d{7}$`).MatchString(s)
 }
