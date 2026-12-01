@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/models/validator"
 	"github.com/dannyvelas/parkspot-backend/storage"
@@ -51,10 +50,6 @@ func (s CarService) GetOne(id string) (models.Car, error) {
 }
 
 func (s CarService) GetOneByLicensePlate(licensePlate string) (models.Car, error) {
-	if licensePlate == "" {
-		return models.Car{}, errs.EmptyFields("licensePlate")
-	}
-
 	return s.carRepo.GetOneByLicensePlate(licensePlate)
 }
 

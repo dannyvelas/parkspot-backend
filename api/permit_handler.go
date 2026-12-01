@@ -119,6 +119,10 @@ func (h permitHandler) create() http.HandlerFunc {
 			respondError(w, r, IDNotUUID)
 			return
 		}
+		if newPermitReq.CarID == "" && newPermitReq.LicensePlate == "" {
+			respondError(w, r, errs.EmptyFields("licensePlate"))
+			return
+		}
 
 		createdPermit, err := h.permitService.Create(newPermitReq)
 		if err != nil {
