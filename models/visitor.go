@@ -1,10 +1,7 @@
 package models
 
 import (
-	"strings"
 	"time"
-
-	"github.com/dannyvelas/parkspot-backend/errs"
 )
 
 type Visitor struct {
@@ -35,65 +32,4 @@ func NewVisitor(
 		AccessStart:  accessStart,
 		AccessEnd:    accessEnd,
 	}
-}
-
-func (m Visitor) ValidateCreation() *errs.APIErr {
-	if err := m.emptyFields(); err != nil {
-		return err
-	}
-
-	if err := m.invalidFields(); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (m Visitor) emptyFields() *errs.APIErr {
-	emptyFields := []string{}
-
-	if m.FirstName == "" {
-		emptyFields = append(emptyFields, "firstName")
-	}
-	if m.LastName == "" {
-		emptyFields = append(emptyFields, "lastName")
-	}
-	if m.Relationship == "" {
-		emptyFields = append(emptyFields, "relationship")
-	}
-	if m.AccessStart.IsZero() {
-		emptyFields = append(emptyFields, "accessStart")
-	}
-	if m.AccessEnd.IsZero() {
-		emptyFields = append(emptyFields, "accessEnd")
-	}
-
-	if len(emptyFields) > 0 {
-		return errs.EmptyFields(strings.Join(emptyFields, ", "))
-	}
-
-	return nil
-}
-
-func (m Visitor) invalidFields() *errs.APIErr {
-	errors := []string{}
-
-	if m.Relationship != "fam/fri" && m.Relationship != "contractor" {
-		errors = append(errors, "relationship must be either \"fam/fri\" or \"contractor\"")
-	}
-	if m.AccessStart.After(m.AccessEnd) {
-		errors = append(errors, "accessStart cannot be after accessEnd")
-	}
-	if m.AccessStart.Equal(m.AccessEnd) {
-		errors = append(errors, "accessStart cannot be equal to accessEnd")
-	}
-	if m.AccessEnd.After(EndOfTime) {
-		errors = append(errors, "accessEnd cannot be after 9999/12/31")
-	}
-
-	if len(errors) > 0 {
-		return errs.InvalidFields(strings.Join(errors, ". "))
-	}
-
-	return nil
 }
