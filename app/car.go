@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/dannyvelas/parkspot-backend/authz"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
@@ -21,7 +22,18 @@ func NewCarService(carRepo storage.CarRepo, residentRepo storage.ResidentRepo) C
 	}
 }
 
-func (s CarService) GetAll(limit, page int, reversed bool, search, residentID string) (models.ListWithMetadata[models.Car], error) {
+func (s CarService) GetAll(actor AccessPayload, limit, page int, reversed bool, search, residentID string) (models.ListWithMetadata[models.Car], error) {
+	switch authz.ScopeFor(actor.Role, authz.Car, authz.Read) {
+	case authz.None:
+		return models.ListWithMetadata[models.Car]{}, Unauthorized{}
+	case authz.Own:
+		if residentID == "" {
+			residentID = actor.ID
+		} else if !authz.Owns(actor.ID, residentID) {
+			return models.ListWithMetadata[models.Car]{}, Unauthorized{Message: "cannot view cars of another resident"}
+		}
+	}
+
 	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
 
 	allCars, err := s.carRepo.SelectWhere(
@@ -45,7 +57,21 @@ func (s CarService) GetAll(limit, page int, reversed bool, search, residentID st
 	return models.NewListWithMetadata(allCars, totalAmount), nil
 }
 
-func (s CarService) GetOne(id string) (models.Car, error) {
+func (s CarService) GetOne(actor AccessPayload, id string) (models.Car, error) {
+	car, err := s.getOne(id)
+	if err != nil {
+		return models.Car{}, err
+	}
+
+	scope := authz.ScopeFor(actor.Role, authz.Car, authz.Read)
+	if scope == authz.None || (scope == authz.Own && !authz.Owns(actor.ID, car.ResidentID)) {
+		return models.Car{}, Unauthorized{Message: "cannot view car of another resident"}
+	}
+
+	return car, nil
+}
+
+func (s CarService) getOne(id string) (models.Car, error) {
 	car, err := s.carRepo.GetOne(id)
 	if errors.Is(err, storage.ErrNotFound) {
 		return models.Car{}, NotFound{Resource: "car"}
@@ -67,11 +93,34 @@ func (s CarService) GetOneByLicensePlate(licensePlate string) (models.Car, error
 	return car, nil
 }
 
-func (s CarService) Delete(id string) error {
+func (s CarService) Delete(actor AccessPayload, id string) error {
+	car, err := s.getOne(id)
+	if err != nil {
+		return err
+	}
+
+	scope := authz.ScopeFor(actor.Role, authz.Car, authz.Delete)
+	if scope == authz.None || (scope == authz.Own && !authz.Owns(actor.ID, car.ResidentID)) {
+		return Unauthorized{Message: "cannot delete car of another resident"}
+	}
+
 	return s.carRepo.Delete(id)
 }
 
-func (s CarService) Update(updatedFields models.Car) (models.Car, error) {
+func (s CarService) Update(actor AccessPayload, updatedFields models.Car) (models.Car, error) {
+	existingCar, err := s.getOne(updatedFields.ID)
+	if err != nil {
+		return models.Car{}, err
+	}
+
+	scope := authz.ScopeFor(actor.Role, authz.Car, authz.Update)
+	if scope == authz.None || (scope == authz.Own && !authz.Owns(actor.ID, existingCar.ResidentID)) {
+		return models.Car{}, Unauthorized{Message: "cannot edit car of another resident"}
+	}
+	if scope == authz.Own && updatedFields.AmtParkingDaysUsed != nil {
+		return models.Car{}, Unauthorized{Message: "cannot set a car's amtParkingDaysUsed"}
+	}
+
 	if updatedFields.LicensePlate == "" && updatedFields.Color == "" && updatedFields.Make == "" && updatedFields.Model == "" && updatedFields.AmtParkingDaysUsed == nil {
 		return models.Car{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model, amtParkingDaysUsed"}
 	}
@@ -90,14 +139,13 @@ func (s CarService) Update(updatedFields models.Car) (models.Car, error) {
 		}
 	}
 
-	err := s.carRepo.Update(updatedFields)
-	if errors.Is(err, storage.ErrNotFound) {
+	if err := s.carRepo.Update(updatedFields); errors.Is(err, storage.ErrNotFound) {
 		return models.Car{}, NotFound{Resource: "car"}
 	} else if err != nil {
 		return models.Car{}, fmt.Errorf("error updating car from carRepo: %w", err)
 	}
 
-	car, err := s.GetOne(updatedFields.ID)
+	car, err := s.getOne(updatedFields.ID)
 	if err != nil {
 		return models.Car{}, err
 	}
@@ -105,7 +153,26 @@ func (s CarService) Update(updatedFields models.Car) (models.Car, error) {
 	return car, nil
 }
 
-func (s CarService) Create(desiredCar models.Car) (models.Car, error) {
+func (s CarService) Create(actor AccessPayload, desiredCar models.Car) (models.Car, error) {
+	switch authz.ScopeFor(actor.Role, authz.Car, authz.Create) {
+	case authz.None:
+		return models.Car{}, Unauthorized{}
+	case authz.Own:
+		if desiredCar.ResidentID == "" {
+			desiredCar.ResidentID = actor.ID
+		} else if !authz.Owns(actor.ID, desiredCar.ResidentID) {
+			return models.Car{}, Unauthorized{Message: "cannot create a car for another resident"}
+		}
+	case authz.Any:
+		if desiredCar.ResidentID == "" {
+			return models.Car{}, InvalidFields{Message: "One or more missing fields: residentID"}
+		}
+	}
+
+	return s.create(desiredCar)
+}
+
+func (s CarService) create(desiredCar models.Car) (models.Car, error) {
 	if err := createCarValidator(desiredCar); err != nil {
 		return models.Car{}, err
 	}

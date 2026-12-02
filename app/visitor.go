@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/dannyvelas/parkspot-backend/authz"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
@@ -19,7 +20,18 @@ func NewVisitorService(visitorRepo storage.VisitorRepo) VisitorService {
 	}
 }
 
-func (s VisitorService) Get(status models.Status, limit, page int, search, residentID string) (models.ListWithMetadata[models.Visitor], error) {
+func (s VisitorService) Get(actor AccessPayload, status models.Status, limit, page int, search, residentID string) (models.ListWithMetadata[models.Visitor], error) {
+	switch authz.ScopeFor(actor.Role, authz.Visitor, authz.Read) {
+	case authz.None:
+		return models.ListWithMetadata[models.Visitor]{}, Unauthorized{}
+	case authz.Own:
+		if residentID == "" {
+			residentID = actor.ID
+		} else if !authz.Owns(actor.ID, residentID) {
+			return models.ListWithMetadata[models.Visitor]{}, Unauthorized{Message: "cannot view visitors of another resident"}
+		}
+	}
+
 	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
 
 	allVisitors, err := s.visitorRepo.SelectWhere(
@@ -44,7 +56,7 @@ func (s VisitorService) Get(status models.Status, limit, page int, search, resid
 	return models.NewListWithMetadata(allVisitors, totalAmount), nil
 }
 
-func (s VisitorService) GetOne(id string) (models.Visitor, error) {
+func (s VisitorService) getOne(id string) (models.Visitor, error) {
 	visitor, err := s.visitorRepo.GetOne(id)
 	if errors.Is(err, storage.ErrNotFound) {
 		return models.Visitor{}, NotFound{Resource: "visitor"}
@@ -55,7 +67,22 @@ func (s VisitorService) GetOne(id string) (models.Visitor, error) {
 	return visitor, nil
 }
 
-func (s VisitorService) Create(desiredVisitor models.Visitor) (models.Visitor, error) {
+func (s VisitorService) Create(actor AccessPayload, desiredVisitor models.Visitor) (models.Visitor, error) {
+	switch authz.ScopeFor(actor.Role, authz.Visitor, authz.Create) {
+	case authz.None:
+		return models.Visitor{}, Unauthorized{}
+	case authz.Own:
+		if desiredVisitor.ResidentID == "" {
+			desiredVisitor.ResidentID = actor.ID
+		} else if !authz.Owns(actor.ID, desiredVisitor.ResidentID) {
+			return models.Visitor{}, Unauthorized{Message: "cannot create a visitor for another resident"}
+		}
+	case authz.Any:
+		if desiredVisitor.ResidentID == "" {
+			return models.Visitor{}, InvalidFields{Message: "One or more missing fields: residentID"}
+		}
+	}
+
 	if err := createVisitorValidator.run(desiredVisitor); err != nil {
 		return models.Visitor{}, err
 	}
@@ -73,6 +100,16 @@ func (s VisitorService) Create(desiredVisitor models.Visitor) (models.Visitor, e
 	return visitor, nil
 }
 
-func (s VisitorService) Delete(id string) error {
+func (s VisitorService) Delete(actor AccessPayload, id string) error {
+	visitor, err := s.getOne(id)
+	if err != nil {
+		return err
+	}
+
+	scope := authz.ScopeFor(actor.Role, authz.Visitor, authz.Delete)
+	if scope == authz.None || (scope == authz.Own && !authz.Owns(actor.ID, visitor.ResidentID)) {
+		return Unauthorized{Message: "cannot delete visitor of another resident"}
+	}
+
 	return s.visitorRepo.Delete(id)
 }

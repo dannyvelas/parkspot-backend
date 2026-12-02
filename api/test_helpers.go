@@ -6,7 +6,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+
+	"github.com/dannyvelas/parkspot-backend/app"
+	"github.com/dannyvelas/parkspot-backend/models"
 )
+
+// adminActor is used by this package's test suites to seed/tear down
+// fixtures through the real app.*Service API without exercising authz
+// itself: admin has unrestricted (Any) access to every resource. See
+// authz/authz.go.
+var adminActor = app.AccessPayload{Role: models.AdminRole}
 
 func authenticatedReq[T, U any](method, url, accessToken string, requestBody *T) (parsedResp U, err error) {
 	requestBytes := []byte{}

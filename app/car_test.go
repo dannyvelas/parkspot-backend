@@ -13,6 +13,12 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 )
 
+// testActor is used throughout this package's white-box tests to call
+// authz-gated service methods without exercising authz itself: admin has
+// unrestricted (Any) access to every resource, so it never gets in the way
+// of a test that's really about business logic. See authz/authz.go.
+var testActor = AccessPayload{Role: models.AdminRole}
+
 type carTestSuite struct {
 	suite.Suite
 	container  testcontainers.Container
@@ -36,7 +42,7 @@ func (suite *carTestSuite) SetupSuite() {
 
 	residentService := NewResidentService(database.ResidentRepo())
 	// use default models.TestResident for duration of tests
-	if _, err := residentService.Create(models.TestResident); err != nil {
+	if _, err := residentService.Create(testActor, models.TestResident); err != nil {
 		suite.TearDownSuite()
 		suite.T().Fatalf("tearing down because failed to create resident: %v", err)
 	}
@@ -60,7 +66,7 @@ func (suite *carTestSuite) TearDownTest() {
 func (suite *carTestSuite) TestEdit_CarDNE_Negative() {
 	carWithIDThatDNE := models.Car{ID: "9b6d89a6-0b66-4170-be8d-eba43f8bf478", LicensePlate: "NEWLP"}
 
-	_, err := suite.carService.Update(carWithIDThatDNE)
+	_, err := suite.carService.Update(testActor, carWithIDThatDNE)
 	require.Error(suite.T(), err, "No error encountered when editing a non-existing car")
 
 	var notFound NotFound
@@ -94,7 +100,7 @@ func (suite *carTestSuite) TestEdit_Car_Positive() {
 
 	// this func will execute one row of above table
 	executeTest := func(test test) error {
-		result, err := suite.carService.Update(test.argument)
+		result, err := suite.carService.Update(testActor, test.argument)
 		if err != nil {
 			return fmt.Errorf("error making request: %v", err)
 		}
@@ -109,7 +115,7 @@ func (suite *carTestSuite) TestEdit_Car_Positive() {
 	}
 
 	for testName, test := range tests {
-		createdCar, err := suite.carService.Create(carToEdit)
+		createdCar, err := suite.carService.Create(testActor, carToEdit)
 		require.NoError(suite.T(), err)
 
 		err = executeTest(test)
@@ -117,7 +123,7 @@ func (suite *carTestSuite) TestEdit_Car_Positive() {
 			require.NoError(suite.T(), fmt.Errorf("%s failed: %v", testName, err))
 		}
 
-		err = suite.carService.Delete(createdCar.ID)
+		err = suite.carService.Delete(testActor, createdCar.ID)
 		if err != nil {
 			require.NoError(suite.T(), err)
 		}
@@ -126,12 +132,12 @@ func (suite *carTestSuite) TestEdit_Car_Positive() {
 
 func (suite *carTestSuite) TestCreate_CarRepeatLP_Negative() {
 	prevExistingCar := models.NewCar("", models.TestResident.ID, "lp1", "color", "make", "model", 0)
-	if _, err := suite.carService.Create(prevExistingCar); err != nil {
+	if _, err := suite.carService.Create(testActor, prevExistingCar); err != nil {
 		require.NoError(suite.T(), fmt.Errorf("error creating test car before running test: %v", err))
 	}
 
 	carWithSameLP := models.NewCar("", models.TestResident.ID, "lp1", "color", "make", "model", 0)
-	_, err := suite.carService.Create(carWithSameLP)
+	_, err := suite.carService.Create(testActor, carWithSameLP)
 	require.NotNil(suite.T(), err, "error when creating car with duplicate LP was not nil but it should have been")
 
 	var got AlreadyExists
@@ -140,6 +146,6 @@ func (suite *carTestSuite) TestCreate_CarRepeatLP_Negative() {
 
 func (suite *carTestSuite) TestCreate_ResidentDNE_Negative() {
 	carOfNonexistentResident := models.NewCar("", "B9999999", "lp1", "color", "make", "model", 0)
-	_, err := suite.carService.Create(carOfNonexistentResident)
+	_, err := suite.carService.Create(testActor, carOfNonexistentResident)
 	require.ErrorIs(suite.T(), err, ResidentForCarDNE{}, "expected a nonexistent residentID to error out instead of failing in the database")
 }

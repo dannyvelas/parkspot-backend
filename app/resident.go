@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/dannyvelas/parkspot-backend/authz"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
@@ -20,7 +21,11 @@ func NewResidentService(residentRepo storage.ResidentRepo) ResidentService {
 	}
 }
 
-func (s ResidentService) GetAll(limit, page int, search string) (models.ListWithMetadata[models.Resident], error) {
+func (s ResidentService) GetAll(actor AccessPayload, limit, page int, search string) (models.ListWithMetadata[models.Resident], error) {
+	if authz.ScopeFor(actor.Role, authz.Resident, authz.Read) == authz.None {
+		return models.ListWithMetadata[models.Resident]{}, Unauthorized{}
+	}
+
 	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
 
 	allResidents, err := s.residentRepo.SelectWhere(
@@ -40,7 +45,15 @@ func (s ResidentService) GetAll(limit, page int, search string) (models.ListWith
 	return models.NewListWithMetadata(allResidents, totalAmount), nil
 }
 
-func (s ResidentService) GetOne(id string) (models.Resident, error) {
+func (s ResidentService) GetOne(actor AccessPayload, id string) (models.Resident, error) {
+	if authz.ScopeFor(actor.Role, authz.Resident, authz.Read) == authz.None {
+		return models.Resident{}, Unauthorized{}
+	}
+
+	return s.getOne(id)
+}
+
+func (s ResidentService) getOne(id string) (models.Resident, error) {
 	resident, err := s.residentRepo.GetOne(id)
 	if errors.Is(err, storage.ErrNotFound) {
 		return models.Resident{}, NotFound{Resource: "resident"}
@@ -51,7 +64,15 @@ func (s ResidentService) GetOne(id string) (models.Resident, error) {
 	return resident, nil
 }
 
-func (s ResidentService) Update(desiredResident models.Resident) (models.Resident, error) {
+func (s ResidentService) Update(actor AccessPayload, desiredResident models.Resident) (models.Resident, error) {
+	if authz.ScopeFor(actor.Role, authz.Resident, authz.Update) == authz.None {
+		return models.Resident{}, Unauthorized{}
+	}
+
+	return s.update(desiredResident)
+}
+
+func (s ResidentService) update(desiredResident models.Resident) (models.Resident, error) {
 	// this check goes here; not in `editResidentValidator` bc this err is mut. exclusive w those errs
 	if desiredResident.FirstName == "" && desiredResident.LastName == "" &&
 		desiredResident.Phone == "" && desiredResident.Email == "" && desiredResident.Password == "" &&
@@ -79,7 +100,7 @@ func (s ResidentService) Update(desiredResident models.Resident) (models.Residen
 		return models.Resident{}, fmt.Errorf("residentService.Update: Error updating resident: %w", err)
 	}
 
-	resident, err := s.GetOne(desiredResident.ID)
+	resident, err := s.getOne(desiredResident.ID)
 	if err != nil {
 		return models.Resident{}, err
 	}
@@ -91,11 +112,19 @@ func (s ResidentService) IncrementTokenVersion(id string) error {
 	return s.residentRepo.IncrementTokenVersion(id)
 }
 
-func (s ResidentService) Delete(id string) error {
+func (s ResidentService) Delete(actor AccessPayload, id string) error {
+	if authz.ScopeFor(actor.Role, authz.Resident, authz.Delete) == authz.None {
+		return Unauthorized{}
+	}
+
 	return s.residentRepo.Delete(id)
 }
 
-func (s ResidentService) Create(desiredRes models.Resident) (models.Resident, error) {
+func (s ResidentService) Create(actor AccessPayload, desiredRes models.Resident) (models.Resident, error) {
+	if authz.ScopeFor(actor.Role, authz.Resident, authz.Create) == authz.None {
+		return models.Resident{}, Unauthorized{}
+	}
+
 	if err := createResidentValidator(desiredRes); err != nil {
 		return models.Resident{}, err
 	}
@@ -124,7 +153,7 @@ func (s ResidentService) Create(desiredRes models.Resident) (models.Resident, er
 		return models.Resident{}, fmt.Errorf("resident_service.createResident: Error querying residentRepo: %w", err)
 	}
 
-	createdRes, err := s.GetOne(desiredRes.ID)
+	createdRes, err := s.getOne(desiredRes.ID)
 	if err != nil {
 		return models.Resident{}, fmt.Errorf("error getting resident which was just created: %w", err)
 	}

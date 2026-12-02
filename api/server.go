@@ -78,53 +78,45 @@ func newRouter(c config.Config, app app.App) (router *chi.Mux) {
 		r.Group(func(anyoneRouter chi.Router) {
 			anyoneRouter.Post("/login", authHandler.login())
 			anyoneRouter.Post("/logout", authHandler.logout())
-			anyoneRouter.Post("/refresh-tokens", authHandler.refreshTokens()) // needs to be here instead of userRouter. this is because user-router checks access tokens and an access token might be expired when this is called
+			anyoneRouter.Post("/refresh-tokens", authHandler.refreshTokens()) // needs to be here instead of authedRouter. this is because authedRouter checks access tokens and an access token might be expired when this is called
 			anyoneRouter.Post("/password-reset-email", authHandler.sendResetPasswordEmail())
 			anyoneRouter.Post("/password-reset", authHandler.resetPassword())
 		})
 
-		r.Group(func(adminRouter chi.Router) {
-			adminRouter.Use(authMiddleware.authenticate(models.AdminRole))
-			adminRouter.Delete("/permit/{id:[0-9]+}", permitHandler.deleteOne())
-			adminRouter.Delete("/resident/{id}", residentHandler.deleteOne())
-			adminRouter.Post("/resident", residentHandler.create())
-			adminRouter.Put("/resident", residentHandler.edit())
-			adminRouter.Put("/permit", permitHandler.edit())
-		})
+		// every route below just needs a valid access token: what the resulting
+		// actor may actually do is decided in one place, authz/authz.go, which
+		// the handlers' services consult.
+		r.Group(func(authedRouter chi.Router) {
+			authedRouter.Use(authMiddleware.authenticate)
 
-		r.Group(func(officeRouter chi.Router) {
-			officeRouter.Use(authMiddleware.authenticate(models.AdminRole, models.SecurityRole))
-			officeRouter.Get("/residents", residentHandler.getAll())
-			officeRouter.Get("/resident/{id}", residentHandler.getOne())
-			officeRouter.Get("/car/{id}", carHandler.getOne())
-		})
+			authedRouter.Put("/user/password", authHandler.changePassword())
+			authedRouter.Get("/hello", sayHello())
 
-		r.Group(func(adminAndResidentRouter chi.Router) {
-			adminAndResidentRouter.Use(authMiddleware.authenticate(models.AdminRole, models.ResidentRole))
-			adminAndResidentRouter.Post("/permit", permitHandler.create())
-			adminAndResidentRouter.Post("/car", carHandler.create())
-			adminAndResidentRouter.Put("/car", carHandler.edit())
-			adminAndResidentRouter.Delete("/car/{id}", carHandler.deleteOne())
-		})
+			authedRouter.Get("/residents", residentHandler.getAll())
+			authedRouter.Get("/resident/{id}", residentHandler.getOne())
+			authedRouter.Post("/resident", residentHandler.create())
+			authedRouter.Put("/resident", residentHandler.edit())
+			authedRouter.Delete("/resident/{id}", residentHandler.deleteOne())
 
-		r.Group(func(residentRouter chi.Router) {
-			residentRouter.Use(authMiddleware.authenticate(models.ResidentRole))
-			residentRouter.Post("/visitor", visitorHandler.create())
-			residentRouter.Delete("/visitor/{id}", visitorHandler.deleteOne())
-		})
+			authedRouter.Get("/permits/all", permitHandler.get(models.AnyStatus))
+			authedRouter.Get("/permits/active", permitHandler.get(models.ActiveStatus))
+			authedRouter.Get("/permits/exceptions", permitHandler.get(models.ExceptionStatus))
+			authedRouter.Get("/permits/expired", permitHandler.get(models.ExpiredStatus))
+			authedRouter.Get("/permit/{id:[0-9]+}", permitHandler.getOne())
+			authedRouter.Post("/permit", permitHandler.create())
+			authedRouter.Put("/permit", permitHandler.edit())
+			authedRouter.Delete("/permit/{id:[0-9]+}", permitHandler.deleteOne())
 
-		r.Group(func(userRouter chi.Router) {
-			userRouter.Use(authMiddleware.authenticate(models.AdminRole, models.SecurityRole, models.ResidentRole))
-			userRouter.Put("/user/password", authHandler.changePassword())
-			userRouter.Get("/hello", sayHello())
-			userRouter.Get("/permits/all", permitHandler.get(models.AnyStatus))
-			userRouter.Get("/permits/active", permitHandler.get(models.ActiveStatus))
-			userRouter.Get("/permits/exceptions", permitHandler.get(models.ExceptionStatus))
-			userRouter.Get("/permits/expired", permitHandler.get(models.ExpiredStatus))
-			userRouter.Get("/permit/{id:[0-9]+}", permitHandler.getOne())
-			userRouter.Get("/visitors/active", visitorHandler.get(models.ActiveStatus))
-			userRouter.Get("/resident/{id}/cars", carHandler.getOfResident())
-			userRouter.Get("/cars", carHandler.get())
+			authedRouter.Get("/visitors/active", visitorHandler.get(models.ActiveStatus))
+			authedRouter.Post("/visitor", visitorHandler.create())
+			authedRouter.Delete("/visitor/{id}", visitorHandler.deleteOne())
+
+			authedRouter.Get("/cars", carHandler.get())
+			authedRouter.Get("/car/{id}", carHandler.getOne())
+			authedRouter.Get("/resident/{id}/cars", carHandler.getOfResident())
+			authedRouter.Post("/car", carHandler.create())
+			authedRouter.Put("/car", carHandler.edit())
+			authedRouter.Delete("/car/{id}", carHandler.deleteOne())
 		})
 	})
 

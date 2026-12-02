@@ -56,7 +56,7 @@ func (suite *authRouterSuite) SetupSuite() {
 		log.Fatal().Msgf("error creating test admin: %v", err.Error())
 	}
 
-	if _, err := suite.app.ResidentService.Create(models.TestResident); err != nil {
+	if _, err := suite.app.ResidentService.Create(adminActor, models.TestResident); err != nil {
 		log.Fatal().Msgf("error creating test resident: %v", err.Error())
 	}
 }
@@ -242,7 +242,7 @@ func (suite *authRouterSuite) TestChangePassword_Positive() {
 		UnlimDays:          util.ToPtr(false),
 		AmtParkingDaysUsed: util.ToPtr(0),
 	}
-	_, err := suite.app.ResidentService.Create(resident)
+	_, err := suite.app.ResidentService.Create(adminActor, resident)
 	suite.Require().NoError(err)
 
 	session, err := suite.login(resident.ID, resident.Password)
@@ -276,7 +276,7 @@ func (suite *authRouterSuite) TestChangePassword_RevokesOldRefreshTokens() {
 		UnlimDays:          util.ToPtr(false),
 		AmtParkingDaysUsed: util.ToPtr(0),
 	}
-	_, err := suite.app.ResidentService.Create(resident)
+	_, err := suite.app.ResidentService.Create(adminActor, resident)
 	suite.Require().NoError(err)
 
 	loginRequestBody := fmt.Appendf(nil, `{"id":"%s","password":"%s"}`, resident.ID, resident.Password)
@@ -329,7 +329,7 @@ func (suite *authRouterSuite) TestChangePassword_WrongOldPassword_Negative() {
 		UnlimDays:          util.ToPtr(false),
 		AmtParkingDaysUsed: util.ToPtr(0),
 	}
-	_, err := suite.app.ResidentService.Create(resident)
+	_, err := suite.app.ResidentService.Create(adminActor, resident)
 	suite.Require().NoError(err)
 
 	session, err := suite.login(resident.ID, resident.Password)
@@ -360,7 +360,7 @@ func (suite *authRouterSuite) TestResetPassword_Positive() {
 		UnlimDays:          util.ToPtr(false),
 		AmtParkingDaysUsed: util.ToPtr(0),
 	}
-	_, err := suite.app.ResidentService.Create(resident)
+	_, err := suite.app.ResidentService.Create(adminActor, resident)
 	suite.Require().NoError(err)
 
 	resetToken, err := suite.app.JWTService.NewResetPasswordToken(resident.ID)

@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/dannyvelas/parkspot-backend/app"
@@ -26,7 +27,13 @@ func (h residentHandler) getAll() http.HandlerFunc {
 		page := util.ToPosInt(r.URL.Query().Get("page"))
 		search := r.URL.Query().Get("search")
 
-		residentsWithMetadata, err := h.residentService.GetAll(limit, page, search)
+		actor, err := ctxGetAccessPayload(r.Context())
+		if err != nil {
+			respondError(w, r, fmt.Errorf("resident_handler.getAll: error getting access payload: %w", err))
+			return
+		}
+
+		residentsWithMetadata, err := h.residentService.GetAll(actor, limit, page, search)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -46,7 +53,13 @@ func (h residentHandler) getOne() http.HandlerFunc {
 			return
 		}
 
-		resident, err := h.residentService.GetOne(id)
+		actor, err := ctxGetAccessPayload(r.Context())
+		if err != nil {
+			respondError(w, r, fmt.Errorf("resident_handler.getOne: error getting access payload: %w", err))
+			return
+		}
+
+		resident, err := h.residentService.GetOne(actor, id)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -77,7 +90,13 @@ func (h residentHandler) edit() http.HandlerFunc {
 			return
 		}
 
-		resident, err := h.residentService.Update(editResidentReq)
+		actor, err := ctxGetAccessPayload(r.Context())
+		if err != nil {
+			respondError(w, r, fmt.Errorf("resident_handler.edit: error getting access payload: %w", err))
+			return
+		}
+
+		resident, err := h.residentService.Update(actor, editResidentReq)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -95,7 +114,13 @@ func (h residentHandler) deleteOne() http.HandlerFunc {
 			return
 		}
 
-		if err := h.residentService.Delete(id); err != nil {
+		actor, err := ctxGetAccessPayload(r.Context())
+		if err != nil {
+			respondError(w, r, fmt.Errorf("resident_handler.deleteOne: error getting access payload: %w", err))
+			return
+		}
+
+		if err := h.residentService.Delete(actor, id); err != nil {
 			respondError(w, r, err)
 			return
 		}
@@ -116,7 +141,13 @@ func (h residentHandler) create() http.HandlerFunc {
 			return
 		}
 
-		createdRes, err := h.residentService.Create(payload)
+		actor, err := ctxGetAccessPayload(r.Context())
+		if err != nil {
+			respondError(w, r, fmt.Errorf("resident_handler.create: error getting access payload: %w", err))
+			return
+		}
+
+		createdRes, err := h.residentService.Create(actor, payload)
 		if err != nil {
 			respondError(w, r, err)
 			return

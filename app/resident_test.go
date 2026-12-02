@@ -46,10 +46,10 @@ func (suite *residentTestSuite) TestCreate_ResidentDuplicateEmail_Negative() {
 		UnlimDays: util.ToPtr(false),
 	}
 
-	_, err := suite.residentService.Create(resident1)
+	_, err := suite.residentService.Create(testActor, resident1)
 	require.NoError(suite.T(), err, "error creating resident when setting up test")
 
-	_, err = suite.residentService.Create(residentSameEmail)
+	_, err = suite.residentService.Create(testActor, residentSameEmail)
 	require.NotNil(suite.T(), err, "successfully created resident with duplicate email when it shouldn't have")
 
 	var got AlreadyExists
@@ -90,7 +90,7 @@ func (suite *residentTestSuite) TestEdit_Resident_Positive() {
 
 	// this func will execute one row of above table
 	executeTest := func(test test) error {
-		result, err := suite.residentService.Update(test.argument)
+		result, err := suite.residentService.Update(testActor, test.argument)
 		if err != nil {
 			return fmt.Errorf("error making request: %v", err)
 		}
@@ -106,14 +106,14 @@ func (suite *residentTestSuite) TestEdit_Resident_Positive() {
 	}
 
 	for testName, test := range tests {
-		_, err := suite.residentService.Create(residentToEdit)
+		_, err := suite.residentService.Create(testActor, residentToEdit)
 		require.NoError(suite.T(), err, "error creating test resident before running test")
 
 		if err := executeTest(test); err != nil {
 			require.NoError(suite.T(), fmt.Errorf("%s failed: %v", testName, err))
 		}
 
-		err = suite.residentService.Delete(residentToEdit.ID)
+		err = suite.residentService.Delete(testActor, residentToEdit.ID)
 		require.NoError(suite.T(), err, "error deleting test resident after running test")
 	}
 }
@@ -121,7 +121,7 @@ func (suite *residentTestSuite) TestEdit_Resident_Positive() {
 func (suite *residentTestSuite) TestEdit_ResidentDNE_Negative() {
 	residentThatDNE := models.Resident{ID: "B0000000", FirstName: "NEWFIRST"}
 
-	_, err := suite.residentService.Update(residentThatDNE)
+	_, err := suite.residentService.Update(testActor, residentThatDNE)
 	require.NotNil(suite.T(), err, "no error encountered when editing a non-existing resident")
 
 	var notFound NotFound

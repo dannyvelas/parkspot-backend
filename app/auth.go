@@ -172,7 +172,7 @@ func (a AuthService) setPassword(id, newPass string) error {
 
 	var err error
 	if models.IsResidentID(id) {
-		_, err = a.residentService.Update(models.Resident{ID: id, Password: newPass})
+		_, err = a.residentService.update(models.Resident{ID: id, Password: newPass})
 	} else {
 		_, err = a.adminService.Update(models.Admin{ID: id, Password: newPass})
 	}
@@ -258,7 +258,7 @@ func (a AuthService) getUser(id string) (models.Loginable, error) {
 	// because they return different types (models.Admin) and (models.User).
 	// and, go mandates that structs must return the same exact type to implement a common interface
 	if models.IsResidentID(id) {
-		return a.residentService.GetOne(id)
+		return a.residentService.getOne(id)
 	} else {
 		return a.adminService.GetOne(id)
 	}

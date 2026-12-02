@@ -28,19 +28,13 @@ func (h permitHandler) get(status models.Status) http.HandlerFunc {
 		reversed := util.ToBool(r.URL.Query().Get("reversed"))
 		search := r.URL.Query().Get("search")
 
-		ctx := r.Context()
-		accessPayload, err := ctxGetAccessPayload(ctx)
+		actor, err := ctxGetAccessPayload(r.Context())
 		if err != nil {
-			respondError(w, r, fmt.Errorf("error getting access payload: %w", err))
+			respondError(w, r, fmt.Errorf("permit_handler.get: error getting access payload: %w", err))
 			return
 		}
 
-		residentID := ""
-		if accessPayload.Role == models.ResidentRole {
-			residentID = accessPayload.ID
-		}
-
-		permitsWithMetadata, err := h.permitService.GetAll(status, limit, page, reversed, search, residentID)
+		permitsWithMetadata, err := h.permitService.GetAll(actor, status, limit, page, reversed, search, "")
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -58,21 +52,15 @@ func (h permitHandler) getOne() http.HandlerFunc {
 			return
 		}
 
-		ctx := r.Context()
-		accessPayload, err := ctxGetAccessPayload(ctx)
+		actor, err := ctxGetAccessPayload(r.Context())
 		if err != nil {
 			respondError(w, r, fmt.Errorf("permit_handler.getOne: error getting access payload: %w", err))
 			return
 		}
 
-		permit, err := h.permitService.GetOne(id)
+		permit, err := h.permitService.GetOne(actor, id)
 		if err != nil {
 			respondError(w, r, err)
-			return
-		}
-
-		if accessPayload.Role == models.ResidentRole && permit.ResidentID != accessPayload.ID {
-			respondError(w, r, app.Unauthorized{Message: "resident cannot view permit of another resident"})
 			return
 		}
 
@@ -87,33 +75,6 @@ func (h permitHandler) create() http.HandlerFunc {
 			respondError(w, r, Malformed("NewPermitReq"))
 			return
 		}
-
-		ctx := r.Context()
-		accessPayload, err := ctxGetAccessPayload(ctx)
-		if err != nil {
-			respondError(w, r, fmt.Errorf("permit_router.createPermit: error getting access payload: %w", err))
-			return
-		}
-
-		if accessPayload.Role == models.ResidentRole {
-			if newPermitReq.ExceptionReason != "" {
-				message := "Residents cannot request parking permits with exceptions"
-				respondError(w, r, BadRequest(message))
-				return
-			}
-			if newPermitReq.ResidentID != "" && newPermitReq.ResidentID != accessPayload.ID {
-				respondError(w, r, BadRequest("Residents cannot request a parking permit for another resident"))
-				return
-			}
-			if newPermitReq.ResidentID == "" {
-				newPermitReq.ResidentID = accessPayload.ID
-			}
-		}
-
-		if !models.IsResidentID(newPermitReq.ResidentID) {
-			respondError(w, r, InvalidResID)
-			return
-		}
 		if newPermitReq.CarID != "" && !util.IsUUIDV4(newPermitReq.CarID) {
 			respondError(w, r, IDNotUUID)
 			return
@@ -122,8 +83,18 @@ func (h permitHandler) create() http.HandlerFunc {
 			respondError(w, r, app.InvalidFields{Message: "One or more missing fields: licensePlate"})
 			return
 		}
+		if newPermitReq.ResidentID != "" && !models.IsResidentID(newPermitReq.ResidentID) {
+			respondError(w, r, InvalidResID)
+			return
+		}
 
-		createdPermit, err := h.permitService.Create(newPermitReq)
+		actor, err := ctxGetAccessPayload(r.Context())
+		if err != nil {
+			respondError(w, r, fmt.Errorf("permit_handler.create: error getting access payload: %w", err))
+			return
+		}
+
+		createdPermit, err := h.permitService.Create(actor, newPermitReq)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -141,8 +112,13 @@ func (h permitHandler) deleteOne() http.HandlerFunc {
 			return
 		}
 
-		err := h.permitService.Delete(id)
+		actor, err := ctxGetAccessPayload(r.Context())
 		if err != nil {
+			respondError(w, r, fmt.Errorf("permit_handler.deleteOne: error getting access payload: %w", err))
+			return
+		}
+
+		if err := h.permitService.Delete(actor, id); err != nil {
 			respondError(w, r, err)
 			return
 		}
@@ -163,7 +139,13 @@ func (h permitHandler) edit() http.HandlerFunc {
 			return
 		}
 
-		permit, err := h.permitService.Update(editPermitReq)
+		actor, err := ctxGetAccessPayload(r.Context())
+		if err != nil {
+			respondError(w, r, fmt.Errorf("permit_handler.edit: error getting access payload: %w", err))
+			return
+		}
+
+		permit, err := h.permitService.Update(actor, editPermitReq)
 		if err != nil {
 			respondError(w, r, err)
 			return

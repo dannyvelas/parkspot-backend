@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/dannyvelas/parkspot-backend/authz"
 	"github.com/dannyvelas/parkspot-backend/config"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
@@ -26,7 +27,18 @@ func NewPermitService(permitRepo storage.PermitRepo, residentRepo storage.Reside
 	}
 }
 
-func (s PermitService) GetAll(status models.Status, limit, page int, reversed bool, search, residentID string) (models.ListWithMetadata[models.Permit], error) {
+func (s PermitService) GetAll(actor AccessPayload, status models.Status, limit, page int, reversed bool, search, residentID string) (models.ListWithMetadata[models.Permit], error) {
+	switch authz.ScopeFor(actor.Role, authz.Permit, authz.Read) {
+	case authz.None:
+		return models.ListWithMetadata[models.Permit]{}, Unauthorized{}
+	case authz.Own:
+		if residentID == "" {
+			residentID = actor.ID
+		} else if !authz.Owns(actor.ID, residentID) {
+			return models.ListWithMetadata[models.Permit]{}, Unauthorized{Message: "cannot view permits of another resident"}
+		}
+	}
+
 	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
 
 	allPermits, err := s.permitRepo.SelectWhere(
@@ -52,7 +64,21 @@ func (s PermitService) GetAll(status models.Status, limit, page int, reversed bo
 	return models.NewListWithMetadata(allPermits, totalAmount), nil
 }
 
-func (s PermitService) GetOne(id int) (models.Permit, error) {
+func (s PermitService) GetOne(actor AccessPayload, id int) (models.Permit, error) {
+	permit, err := s.getOne(id)
+	if err != nil {
+		return models.Permit{}, err
+	}
+
+	scope := authz.ScopeFor(actor.Role, authz.Permit, authz.Read)
+	if scope == authz.None || (scope == authz.Own && !authz.Owns(actor.ID, permit.ResidentID)) {
+		return models.Permit{}, Unauthorized{Message: "cannot view permit of another resident"}
+	}
+
+	return permit, nil
+}
+
+func (s PermitService) getOne(id int) (models.Permit, error) {
 	permit, err := s.permitRepo.GetOne(id)
 	if errors.Is(err, storage.ErrNotFound) {
 		return models.Permit{}, NotFound{Resource: "permit"}
@@ -63,7 +89,11 @@ func (s PermitService) GetOne(id int) (models.Permit, error) {
 	return permit, nil
 }
 
-func (s PermitService) Delete(id int) error {
+func (s PermitService) Delete(actor AccessPayload, id int) error {
+	if authz.ScopeFor(actor.Role, authz.Permit, authz.Delete) == authz.None {
+		return Unauthorized{}
+	}
+
 	permit, err := s.permitRepo.GetOne(id)
 	if err != nil {
 		return err
@@ -92,7 +122,25 @@ func (s PermitService) Delete(id int) error {
 	return nil
 }
 
-func (s PermitService) Create(desiredPermit models.Permit) (models.Permit, error) {
+func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) (models.Permit, error) {
+	switch authz.ScopeFor(actor.Role, authz.Permit, authz.Create) {
+	case authz.None:
+		return models.Permit{}, Unauthorized{}
+	case authz.Own:
+		if desiredPermit.ExceptionReason != "" {
+			return models.Permit{}, Unauthorized{Message: "cannot request a permit with an exception"}
+		}
+		if desiredPermit.ResidentID == "" {
+			desiredPermit.ResidentID = actor.ID
+		} else if !authz.Owns(actor.ID, desiredPermit.ResidentID) {
+			return models.Permit{}, Unauthorized{Message: "cannot request a permit for another resident"}
+		}
+	case authz.Any:
+		if desiredPermit.ResidentID == "" {
+			return models.Permit{}, InvalidFields{Message: "One or more missing fields: residentID"}
+		}
+	}
+
 	if err := s.validateDates(desiredPermit); err != nil {
 		return models.Permit{}, err
 	}
@@ -117,7 +165,11 @@ func (s PermitService) Create(desiredPermit models.Permit) (models.Permit, error
 	return createdPermit, nil
 }
 
-func (s PermitService) Update(updatedFields models.Permit) (models.Permit, error) {
+func (s PermitService) Update(actor AccessPayload, updatedFields models.Permit) (models.Permit, error) {
+	if authz.ScopeFor(actor.Role, authz.Permit, authz.Update) == authz.None {
+		return models.Permit{}, Unauthorized{}
+	}
+
 	if updatedFields.LicensePlate == "" && updatedFields.Color == "" && updatedFields.Make == "" && updatedFields.Model == "" {
 		return models.Permit{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model"}
 	}
@@ -135,7 +187,7 @@ func (s PermitService) Update(updatedFields models.Permit) (models.Permit, error
 		return models.Permit{}, fmt.Errorf("error updating permit from permitRepo: %w", err)
 	}
 
-	permit, err := s.GetOne(updatedFields.ID)
+	permit, err := s.getOne(updatedFields.ID)
 	if err != nil {
 		return models.Permit{}, err
 	}
@@ -160,7 +212,7 @@ func (s PermitService) populatePermitCarFields(p models.Permit, residentUnlimDay
 
 		// otherwise, we will create a new car for this permit
 		desiredCar := models.Car{ResidentID: p.ResidentID, LicensePlate: p.LicensePlate, Color: p.Color, Make: p.Make, Model: p.Model}
-		createdCar, err := s.carService.Create(desiredCar)
+		createdCar, err := s.carService.create(desiredCar)
 		if err != nil {
 			return models.Permit{}, fmt.Errorf("error creating car: %w", err)
 		}
@@ -188,7 +240,7 @@ func (s PermitService) findCar(p models.Permit) (models.Car, error) {
 	if p.CarID == "" {
 		return s.carService.GetOneByLicensePlate(p.LicensePlate)
 	} else {
-		return s.carService.GetOne(p.CarID)
+		return s.carService.getOne(p.CarID)
 	}
 }
 
