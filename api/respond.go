@@ -45,15 +45,9 @@ func respondError(w http.ResponseWriter, r *http.Request, err error) {
 		// Fall through and treat it like any other unhandled error.
 	}
 
-	var apiErr *errs.APIErr
-	if !errors.As(err, &apiErr) {
-		unhandledErrorsTotal.WithLabelValues(routePattern(r), errorLabel(err)).Inc()
-		log.Error().Msg(err.Error())
-		respondJSON(w, r, http.StatusInternalServerError, "Internal Server Error")
-		return
-	}
-
-	respondJSON(w, r, apiErr.StatusCode, apiErr.Error())
+	unhandledErrorsTotal.WithLabelValues(routePattern(r), errorLabel(err)).Inc()
+	log.Error().Msg(err.Error())
+	respondJSON(w, r, http.StatusInternalServerError, "Internal Server Error")
 }
 
 // expectedResponse maps each app.Expected variant to the HTTP status code and user-facing message for it

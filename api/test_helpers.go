@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-
-	"github.com/dannyvelas/parkspot-backend/errs"
 )
 
 func authenticatedReq[T, U any](method, url, accessToken string, requestBody *T) (parsedResp U, err error) {
@@ -38,10 +36,10 @@ func authenticatedReq[T, U any](method, url, accessToken string, requestBody *T)
 		}
 
 		if response.StatusCode == 405 {
-			return parsedResp, errs.NewAPIErr(response.StatusCode, "Method Not Allowed")
+			return parsedResp, fmt.Errorf("%d: Method Not Allowed", response.StatusCode)
 		}
 
-		return parsedResp, errs.NewAPIErr(response.StatusCode, string(bodyBytes))
+		return parsedResp, fmt.Errorf("%d: %s", response.StatusCode, string(bodyBytes))
 	}
 
 	if err := json.NewDecoder(response.Body).Decode(&parsedResp); err != nil {
