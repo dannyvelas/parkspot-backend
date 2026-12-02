@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/dannyvelas/parkspot-backend/models"
-	"github.com/dannyvelas/parkspot-backend/models/validator"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 	"golang.org/x/crypto/bcrypt"
@@ -60,7 +59,7 @@ func (s ResidentService) Update(desiredResident models.Resident) (models.Residen
 		return models.Resident{}, AllEditFieldsEmpty{Fields: "firstName, lastName, phone, email, unlimDays, amtParkingDaysUsed"}
 	}
 
-	if err := validator.EditResident.Run(desiredResident); err != nil {
+	if err := EditResident.Run(desiredResident); err != nil {
 		return models.Resident{}, err
 	}
 
@@ -97,7 +96,7 @@ func (s ResidentService) Delete(id string) error {
 }
 
 func (s ResidentService) Create(desiredRes models.Resident) (models.Resident, error) {
-	if err := validator.CreateResident.Run(desiredRes); err != nil {
+	if err := CreateResident.Run(desiredRes); err != nil {
 		return models.Resident{}, err
 	}
 

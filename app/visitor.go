@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/dannyvelas/parkspot-backend/models"
-	"github.com/dannyvelas/parkspot-backend/models/validator"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 )
@@ -57,7 +56,7 @@ func (s VisitorService) GetOne(id string) (models.Visitor, error) {
 }
 
 func (s VisitorService) Create(desiredVisitor models.Visitor) (models.Visitor, error) {
-	if err := validator.CreateVisitor.Run(desiredVisitor); err != nil {
+	if err := CreateVisitor.Run(desiredVisitor); err != nil {
 		return models.Visitor{}, err
 	}
 

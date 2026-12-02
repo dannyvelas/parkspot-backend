@@ -14,7 +14,3 @@ func NewUnauthorized(message string) *APIErr {
 func EmptyFields(fields string) *APIErr {
 	return NewAPIErr(http.StatusBadRequest, "One or more missing fields: "+fields)
 }
-
-func InvalidFields(fields string) *APIErr {
-	return NewAPIErr(http.StatusBadRequest, "One or more invalid fields: "+fields)
-}

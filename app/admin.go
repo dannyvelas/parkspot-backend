@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/dannyvelas/parkspot-backend/models"
-	"github.com/dannyvelas/parkspot-backend/models/validator"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -59,7 +58,7 @@ func (s AdminService) IncrementTokenVersion(id string) error {
 }
 
 func (s AdminService) Create(desiredAdmin models.Admin) (models.Admin, error) {
-	if err := validator.CreateAdmin.Run(desiredAdmin); err != nil {
+	if err := CreateAdmin.Run(desiredAdmin); err != nil {
 		return models.Admin{}, err
 	}
 

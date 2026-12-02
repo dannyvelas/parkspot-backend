@@ -6,9 +6,7 @@ import (
 	"strings"
 
 	"github.com/dannyvelas/parkspot-backend/config"
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
-	"github.com/dannyvelas/parkspot-backend/models/validator"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 	"github.com/dannyvelas/parkspot-backend/util"
@@ -125,7 +123,7 @@ func (s PermitService) Update(updatedFields models.Permit) (models.Permit, error
 	}
 	{
 		car := models.Car{LicensePlate: updatedFields.LicensePlate, Color: updatedFields.Color, Make: updatedFields.Make, Model: updatedFields.Model}
-		if err := validator.EditCar.Run(car); err != nil {
+		if err := EditCar.Run(car); err != nil {
 			return models.Permit{}, err
 		}
 	}
@@ -280,7 +278,7 @@ func (s PermitService) validateDates(desiredPermit models.Permit) error {
 	}
 
 	if len(errors) > 0 {
-		return errs.InvalidFields(strings.Join(errors, ". "))
+		return InvalidFields{Message: strings.Join(errors, ". ")}
 	}
 
 	return nil
