@@ -56,7 +56,7 @@ func (s VisitorService) GetOne(id string) (models.Visitor, error) {
 }
 
 func (s VisitorService) Create(desiredVisitor models.Visitor) (models.Visitor, error) {
-	if err := CreateVisitor.Run(desiredVisitor); err != nil {
+	if err := createVisitorValidator.run(desiredVisitor); err != nil {
 		return models.Visitor{}, err
 	}
 
