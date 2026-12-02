@@ -42,7 +42,7 @@ func (s ResidentService) GetAll(limit, page int, search string) (models.ListWith
 
 func (s ResidentService) GetOne(id string) (models.Resident, error) {
 	resident, err := s.residentRepo.GetOne(id)
-	if errors.Is(err, storage.NotFound) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return models.Resident{}, NotFound{Resource: "resident"}
 	} else if err != nil {
 		return models.Resident{}, err
@@ -73,7 +73,7 @@ func (s ResidentService) Update(desiredResident models.Resident) (models.Residen
 	}
 
 	err := s.residentRepo.Update(desiredResident)
-	if errors.Is(err, storage.NotFound) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return models.Resident{}, NotFound{Resource: "resident"}
 	} else if err != nil {
 		return models.Resident{}, fmt.Errorf("residentService.Update: Error updating resident: %w", err)

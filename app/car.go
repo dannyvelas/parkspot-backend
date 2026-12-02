@@ -47,7 +47,7 @@ func (s CarService) GetAll(limit, page int, reversed bool, search, residentID st
 
 func (s CarService) GetOne(id string) (models.Car, error) {
 	car, err := s.carRepo.GetOne(id)
-	if errors.Is(err, storage.NotFound) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return models.Car{}, NotFound{Resource: "car"}
 	} else if err != nil {
 		return models.Car{}, err
@@ -58,7 +58,7 @@ func (s CarService) GetOne(id string) (models.Car, error) {
 
 func (s CarService) GetOneByLicensePlate(licensePlate string) (models.Car, error) {
 	car, err := s.carRepo.GetOneByLicensePlate(licensePlate)
-	if errors.Is(err, storage.NotFound) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return models.Car{}, NotFound{Resource: "car"}
 	} else if err != nil {
 		return models.Car{}, err
@@ -91,7 +91,7 @@ func (s CarService) Update(updatedFields models.Car) (models.Car, error) {
 	}
 
 	err := s.carRepo.Update(updatedFields)
-	if errors.Is(err, storage.NotFound) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return models.Car{}, NotFound{Resource: "car"}
 	} else if err != nil {
 		return models.Car{}, fmt.Errorf("error updating car from carRepo: %w", err)

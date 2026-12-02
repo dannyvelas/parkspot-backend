@@ -54,7 +54,7 @@ func (s PermitService) GetAll(status models.Status, limit, page int, reversed bo
 
 func (s PermitService) GetOne(id int) (models.Permit, error) {
 	permit, err := s.permitRepo.GetOne(id)
-	if errors.Is(err, storage.NotFound) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return models.Permit{}, NotFound{Resource: "permit"}
 	} else if err != nil {
 		return models.Permit{}, err
@@ -81,10 +81,10 @@ func (s PermitService) Delete(id int) error {
 		}
 
 		err = s.carService.carRepo.AddToAmtParkingDaysUsed(permit.CarID, -permitLength)
-		if err != nil && !errors.Is(err, storage.NotFound) {
+		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("error subtracting amtParkingDaysUsed in carRepo: %w", err)
 		}
-		// purposely not returning error if error.Is(err, storage.NotFound)
+		// purposely not returning error if error.Is(err, storage.ErrNotFound)
 		// its possible that the car with id of permit.CarID was deleted and no longer exists.
 		// unlike a resident deletion, a car deletion does not cascade delete its permits
 	}
