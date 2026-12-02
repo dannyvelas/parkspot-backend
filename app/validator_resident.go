@@ -7,20 +7,17 @@ import (
 	"github.com/dannyvelas/parkspot-backend/models"
 )
 
-var phoneFormatRe = regexp.MustCompile(`^\d{1,20}$`)
+var phoneRule = fieldRule{regexp.MustCompile(`^\d{1,20}$`), "must be only numbers, at most 20"}
 
-// residentFormatErrors checks that firstName, lastName, phone, email, and
-// amtParkingDaysUsed are well-formed, skipping any that are empty.
+// residentFormatErrors checks that firstName, lastName, phone, and email are
+// well-formed, skipping any that are empty.
 func residentFormatErrors(resident models.Resident) []string {
 	var errors []string
 
-	formatIfPresent(resident.FirstName, nameFormatRe, "first name can only be alphabetic letters and spaces", &errors)
-	formatIfPresent(resident.LastName, nameFormatRe, "last name can only be alphabetic letters and spaces", &errors)
-	formatIfPresent(resident.Phone, phoneFormatRe, "phone must be only numbers, at most 20", &errors)
-	formatIfPresent(resident.Email, emailFormatRe, "email must be a sequence of characters separated by an '@' character.", &errors)
-	if err := validateEditAmtDays(resident.AmtParkingDaysUsed); err != nil {
-		errors = append(errors, err.Error())
-	}
+	formatIfPresent("first name", resident.FirstName, nameRule, &errors)
+	formatIfPresent("last name", resident.LastName, nameRule, &errors)
+	formatIfPresent("phone", resident.Phone, phoneRule, &errors)
+	formatIfPresent("email", resident.Email, emailRule, &errors)
 
 	return errors
 }
@@ -42,7 +39,13 @@ func createResidentValidator(resident models.Resident) error {
 }
 
 func editResidentValidator(resident models.Resident) error {
-	if errors := residentFormatErrors(resident); len(errors) != 0 {
+	errors := residentFormatErrors(resident)
+
+	if err := validateEditAmtDays(resident.AmtParkingDaysUsed); err != nil {
+		errors = append(errors, err.Error())
+	}
+
+	if len(errors) != 0 {
 		return InvalidFields{Message: strings.Join(errors, ". ")}
 	}
 

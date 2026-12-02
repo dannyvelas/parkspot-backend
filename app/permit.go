@@ -121,7 +121,13 @@ func (s PermitService) Update(updatedFields models.Permit) (models.Permit, error
 	if updatedFields.LicensePlate == "" && updatedFields.Color == "" && updatedFields.Make == "" && updatedFields.Model == "" {
 		return models.Permit{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model"}
 	}
-	if errs := carFormatErrors(updatedFields.LicensePlate, updatedFields.Color, updatedFields.Make, updatedFields.Model, nil); len(errs) != 0 {
+	errs := carFormatErrors(carFields{
+		licensePlate: updatedFields.LicensePlate,
+		color:        updatedFields.Color,
+		make:         updatedFields.Make,
+		model:        updatedFields.Model,
+	})
+	if len(errs) != 0 {
 		return models.Permit{}, InvalidFields{Message: strings.Join(errs, ". ")}
 	}
 
