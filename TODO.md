@@ -111,11 +111,11 @@
 - [x] add alerts for errors from the outside. not just errors that we detect in code (e.g. alerts like api.park-spot.co is down, or file wasn't created etc)
 - [ ] i think the quota_ledger design needs another look. admins should be able to set a given resident's days to an exact number, instead of saying +5 days, -4 days or whatever.
 - [ ] decide if we should actually follow the go convention of making errors start with Err. right now all structs that implement the app.Expected sealed interface dont start with "Err", the structs that implment ApiErr don't start with Err, and the "NotFound" error in storage doesn't start with "Err". it seems like only unexpected start with Err. maybe this is the convention we want. i dont know. just decide if to keep or to make everything start with Err.
-- [ ] decide if we should:
+- [x] decide if we should:
   - add a new variant to the app.Expected sealed interface like `type InvalidFields struct { Message string }`. 
   - move the `models/validator` logic to be part of the "app" package
   - in `api/respond.go` if an error is of type `app.Expected`, and if it's specifically that variant (an `InvalidFields` struct), then render `Message`
-- can we get rid of `EmptyFields` in the "app" layer. like for me, this fields being unset when they should be set should be handled only in the "api" layer. and the one time that it does make sense (setPassword in app/auth.go), it should probably be an app.Expected variant
+- [x] can we get rid of `EmptyFields` in the "app" layer. like for me, this fields being unset when they should be set should be handled only in the "api" layer. and the one time that it does make sense (setPassword in app/auth.go), it should probably be an app.Expected variant
 - [ ] probably get rid of endoftime. this seems hacky
 - [x] make app expected errors a variant type. e.g. make them be defined without a message or http status. the respondError function can unpack them and decide what http status code to use and how to present it. its complecting to make all packages in the codebase think about HTTP.
   - done but still have ApiErr

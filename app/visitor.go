@@ -46,7 +46,7 @@ func (s VisitorService) Get(status models.Status, limit, page int, search, resid
 
 func (s VisitorService) GetOne(id string) (models.Visitor, error) {
 	visitor, err := s.visitorRepo.GetOne(id)
-	if errors.Is(err, storage.NotFound) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return models.Visitor{}, NotFound{Resource: "visitor"}
 	} else if err != nil {
 		return models.Visitor{}, err

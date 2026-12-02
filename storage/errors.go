@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	NotFound = errors.New("not found")
+	ErrNotFound = errors.New("not found")
 
 	ErrDBConnecting      = errs.NewSentinel("ErrDBConnecting", "error connecting to database")
 	ErrDBQuery           = errs.NewSentinel("ErrDBQuery", "error querying database")
@@ -21,5 +21,5 @@ var (
 )
 
 func NewNotFound(resource string) error {
-	return fmt.Errorf("%s %w", resource, NotFound)
+	return fmt.Errorf("%s %w", resource, ErrNotFound)
 }

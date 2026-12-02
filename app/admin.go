@@ -21,7 +21,7 @@ func NewAdminService(adminRepo storage.AdminRepo) AdminService {
 
 func (s AdminService) GetOne(id string) (models.Admin, error) {
 	admin, err := s.adminRepo.GetOne(id)
-	if errors.Is(err, storage.NotFound) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return models.Admin{}, NotFound{Resource: "admin"}
 	} else if err != nil {
 		return models.Admin{}, err
@@ -63,7 +63,7 @@ func (s AdminService) Create(desiredAdmin models.Admin) (models.Admin, error) {
 	}
 
 	// make sure admin doesn't already exist
-	if _, err := s.adminRepo.GetOne(desiredAdmin.ID); err != nil && !errors.Is(err, storage.NotFound) {
+	if _, err := s.adminRepo.GetOne(desiredAdmin.ID); err != nil && !errors.Is(err, storage.ErrNotFound) {
 		return models.Admin{}, fmt.Errorf("admin_service.createAdmin: error getting admin by id: %w", err)
 	} else if err == nil {
 		return models.Admin{}, AlreadyExists{Resource: "an admin with ID: " + desiredAdmin.ID}
