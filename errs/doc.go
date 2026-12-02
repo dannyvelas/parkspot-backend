@@ -1,2 +1,3 @@
-// Package errs provides a simple error handling package that allows you to create and manage errors in a more structured way. It includes features for creating custom error types, wrapping errors with additional context, and formatting error messages for better readability.
+// Package errs defines a constructor for sentinel errors that should be returned when the code reaches an unexpected state
+// this constructor is meant to be called in several packages in this repo
 package errs
