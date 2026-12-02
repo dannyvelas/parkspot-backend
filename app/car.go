@@ -75,7 +75,7 @@ func (s CarService) Update(updatedFields models.Car) (models.Car, error) {
 	if updatedFields.LicensePlate == "" && updatedFields.Color == "" && updatedFields.Make == "" && updatedFields.Model == "" && updatedFields.AmtParkingDaysUsed == nil {
 		return models.Car{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model, amtParkingDaysUsed"}
 	}
-	if err := editCarValidator.run(updatedFields); err != nil {
+	if err := editCarValidator(updatedFields); err != nil {
 		return models.Car{}, err
 	}
 
@@ -106,7 +106,7 @@ func (s CarService) Update(updatedFields models.Car) (models.Car, error) {
 }
 
 func (s CarService) Create(desiredCar models.Car) (models.Car, error) {
-	if err := createCarValidator.run(desiredCar); err != nil {
+	if err := createCarValidator(desiredCar); err != nil {
 		return models.Car{}, err
 	}
 	if residents, err := s.residentRepo.SelectWhere(models.Resident{ID: desiredCar.ResidentID}); err != nil {

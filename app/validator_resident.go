@@ -7,56 +7,42 @@ import (
 	"github.com/dannyvelas/parkspot-backend/models"
 )
 
-type residentValidator struct {
-	firstLastRe       *regexp.Regexp
-	phoneRe           *regexp.Regexp
-	emailRe           *regexp.Regexp
-	passwordEmptyOk   bool
-	validateAmtDaysFn func(*int) error
-}
+var phoneFormatRe = regexp.MustCompile(`^\d{1,20}$`)
 
-var (
-	createResidentValidator = residentValidator{
-		regexp.MustCompile("^[A-Za-z ]+$"),
-		regexp.MustCompile(`^\d{1,20}$`),
-		regexp.MustCompile("^.+@.+$"),
-		false,
-		nil,
-	}
-	editResidentValidator = residentValidator{
-		regexp.MustCompile("^[A-Za-z ]*$"),
-		regexp.MustCompile(`^\d{0,20}$`),
-		regexp.MustCompile("^(.+@.+$|)$"),
-		true,
-		validateEditAmtDays,
-	}
-)
-
-func (v residentValidator) run(resident models.Resident) error {
+// residentFormatErrors checks that firstName, lastName, phone, email, and
+// amtParkingDaysUsed are well-formed, skipping any that are empty.
+func residentFormatErrors(resident models.Resident) []string {
 	var errors []string
 
-	if !v.firstLastRe.MatchString(resident.FirstName) {
-		errors = append(errors, "first name can only be alphabetic letters and spaces")
-	}
-	if !v.firstLastRe.MatchString(resident.LastName) {
-		errors = append(errors, "last name can only be alphabetic letters and spaces")
-	}
-	if !v.phoneRe.MatchString(resident.Phone) {
-		errors = append(errors, "phone must be only numbers, at most 20")
-	}
-	if !v.emailRe.MatchString(resident.Email) {
-		errors = append(errors, "email must be a sequence of characters separated by an '@' character.")
-	}
-	if !v.passwordEmptyOk && resident.Password == "" {
-		errors = append(errors, "password must not be empty")
-	}
-	if v.validateAmtDaysFn != nil {
-		if err := v.validateAmtDaysFn(resident.AmtParkingDaysUsed); err != nil {
-			errors = append(errors, err.Error())
-		}
+	formatIfPresent(resident.FirstName, nameFormatRe, "first name can only be alphabetic letters and spaces", &errors)
+	formatIfPresent(resident.LastName, nameFormatRe, "last name can only be alphabetic letters and spaces", &errors)
+	formatIfPresent(resident.Phone, phoneFormatRe, "phone must be only numbers, at most 20", &errors)
+	formatIfPresent(resident.Email, emailFormatRe, "email must be a sequence of characters separated by an '@' character.", &errors)
+	if err := validateEditAmtDays(resident.AmtParkingDaysUsed); err != nil {
+		errors = append(errors, err.Error())
 	}
 
+	return errors
+}
+
+func createResidentValidator(resident models.Resident) error {
+	errors := residentFormatErrors(resident)
+
+	requireNonEmpty("first name", resident.FirstName, &errors)
+	requireNonEmpty("last name", resident.LastName, &errors)
+	requireNonEmpty("phone", resident.Phone, &errors)
+	requireNonEmpty("email", resident.Email, &errors)
+	requireNonEmpty("password", resident.Password, &errors)
+
 	if len(errors) != 0 {
+		return InvalidFields{Message: strings.Join(errors, ". ")}
+	}
+
+	return nil
+}
+
+func editResidentValidator(resident models.Resident) error {
+	if errors := residentFormatErrors(resident); len(errors) != 0 {
 		return InvalidFields{Message: strings.Join(errors, ". ")}
 	}
 
