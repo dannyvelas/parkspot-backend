@@ -8,33 +8,40 @@ import (
 )
 
 var (
-	licensePlateFormatRe = regexp.MustCompile("^[A-Za-z0-9]+$")
-	colorFormatRe        = regexp.MustCompile("^[A-Za-z]+$")
-	makeModelFormatRe    = regexp.MustCompile("^[A-Za-z0-9 -]+$")
+	licensePlateRule = fieldRule{regexp.MustCompile("^[A-Za-z0-9]{1,8}$"), "can only be letters or numbers, up to 8 characters"}
+	colorRule        = fieldRule{regexp.MustCompile("^[A-Za-z]+$"), "must be one word only letters"}
+	makeModelRule    = fieldRule{regexp.MustCompile("^[A-Za-z0-9 -]+$"), "can only have spaces, letters, numbers, and dashes"}
 )
 
+// carFields groups a car's four format-checked fields, so callers can't mix up
+// four bare string arguments in the wrong order.
+type carFields struct {
+	licensePlate string
+	color        string
+	make         string
+	model        string
+}
+
 // carFormatErrors checks that licensePlate, color, make, and model are well-formed,
-// skipping any that are empty. amtParkingDaysUsed is nil when not applicable (e.g. a
-// permit's embedded car fields, which have no day count of their own).
-func carFormatErrors(licensePlate, color, make, model string, amtParkingDaysUsed *int) []string {
+// skipping any that are empty.
+func carFormatErrors(fields carFields) []string {
 	var errors []string
 
-	formatIfPresent(licensePlate, licensePlateFormatRe, "licensePlate can only be letters or numbers", &errors)
-	if len(licensePlate) > 8 {
-		errors = append(errors, "licensePlate can be maximum 8 characters")
-	}
-	formatIfPresent(color, colorFormatRe, "color must be one word only letters", &errors)
-	formatIfPresent(make, makeModelFormatRe, "make can only have spaces, letters, numbers, and dashes", &errors)
-	formatIfPresent(model, makeModelFormatRe, "model can only have spaces, letters, numbers, and dashes", &errors)
-	if err := validateEditAmtDays(amtParkingDaysUsed); err != nil {
-		errors = append(errors, err.Error())
-	}
+	formatIfPresent("licensePlate", fields.licensePlate, licensePlateRule, &errors)
+	formatIfPresent("color", fields.color, colorRule, &errors)
+	formatIfPresent("make", fields.make, makeModelRule, &errors)
+	formatIfPresent("model", fields.model, makeModelRule, &errors)
 
 	return errors
 }
 
 func createCarValidator(car models.Car) error {
-	errors := carFormatErrors(car.LicensePlate, car.Color, car.Make, car.Model, car.AmtParkingDaysUsed)
+	errors := carFormatErrors(carFields{
+		licensePlate: car.LicensePlate,
+		color:        car.Color,
+		make:         car.Make,
+		model:        car.Model,
+	})
 
 	requireNonEmpty("licensePlate", car.LicensePlate, &errors)
 	requireNonEmpty("color", car.Color, &errors)
@@ -49,7 +56,18 @@ func createCarValidator(car models.Car) error {
 }
 
 func editCarValidator(car models.Car) error {
-	if errors := carFormatErrors(car.LicensePlate, car.Color, car.Make, car.Model, car.AmtParkingDaysUsed); len(errors) != 0 {
+	errors := carFormatErrors(carFields{
+		licensePlate: car.LicensePlate,
+		color:        car.Color,
+		make:         car.Make,
+		model:        car.Model,
+	})
+
+	if err := validateEditAmtDays(car.AmtParkingDaysUsed); err != nil {
+		errors = append(errors, err.Error())
+	}
+
+	if len(errors) != 0 {
 		return InvalidFields{Message: strings.Join(errors, ". ")}
 	}
 

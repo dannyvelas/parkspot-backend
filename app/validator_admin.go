@@ -6,18 +6,24 @@ import (
 	"github.com/dannyvelas/parkspot-backend/models"
 )
 
-func createAdminValidator(admin models.Admin) error {
+// adminFormatErrors checks that firstName, lastName, and email are well-formed,
+// skipping any that are empty.
+func adminFormatErrors(admin models.Admin) []string {
 	var errors []string
 
+	formatIfPresent("first name", admin.FirstName, nameRule, &errors)
+	formatIfPresent("last name", admin.LastName, nameRule, &errors)
+	formatIfPresent("email", admin.Email, emailRule, &errors)
+
+	return errors
+}
+
+func createAdminValidator(admin models.Admin) error {
+	errors := adminFormatErrors(admin)
+
 	requireNonEmpty("id", admin.ID, &errors)
-
-	formatIfPresent(admin.FirstName, nameFormatRe, "first name can only be alphabetic letters and spaces", &errors)
 	requireNonEmpty("first name", admin.FirstName, &errors)
-
-	formatIfPresent(admin.LastName, nameFormatRe, "last name can only be alphabetic letters and spaces", &errors)
 	requireNonEmpty("last name", admin.LastName, &errors)
-
-	formatIfPresent(admin.Email, emailFormatRe, "email must be a sequence of characters separated by an '@' character.", &errors)
 	requireNonEmpty("email", admin.Email, &errors)
 
 	if len(errors) != 0 {
