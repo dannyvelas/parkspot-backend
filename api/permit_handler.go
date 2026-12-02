@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/dannyvelas/parkspot-backend/app"
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/util"
 	"github.com/go-chi/chi/v5"
@@ -73,7 +72,7 @@ func (h permitHandler) getOne() http.HandlerFunc {
 		}
 
 		if accessPayload.Role == models.ResidentRole && permit.ResidentID != accessPayload.ID {
-			respondError(w, r, errs.NewUnauthorized("resident cannot view permit of another resident"))
+			respondError(w, r, app.Unauthorized{Message: "resident cannot view permit of another resident"})
 			return
 		}
 
@@ -120,7 +119,7 @@ func (h permitHandler) create() http.HandlerFunc {
 			return
 		}
 		if newPermitReq.CarID == "" && newPermitReq.LicensePlate == "" {
-			respondError(w, r, errs.EmptyFields("licensePlate"))
+			respondError(w, r, app.InvalidFields{Message: "One or more missing fields: licensePlate"})
 			return
 		}
 

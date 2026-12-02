@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"github.com/dannyvelas/parkspot-backend/config"
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/crypto/bcrypt"
@@ -50,7 +49,7 @@ func (a AuthService) Login(id, password string) (Session, string, error) {
 	loginable, err := a.getUser(id)
 	var notFound NotFound
 	if errors.As(err, &notFound) {
-		return Session{}, "", errs.Unauthorized
+		return Session{}, "", Unauthorized{}
 	} else if err != nil {
 		return Session{}, "", fmt.Errorf("auth_service.login: error querying repo: %w", err)
 	}
@@ -59,7 +58,7 @@ func (a AuthService) Login(id, password string) (Session, string, error) {
 		[]byte(loginable.GetPassword()),
 		[]byte(password),
 	); err != nil {
-		return Session{}, "", errs.Unauthorized
+		return Session{}, "", Unauthorized{}
 	}
 
 	user := loginable.AsUser()
@@ -82,7 +81,7 @@ func (a AuthService) RefreshTokens(user models.User) (Session, string, error) {
 	loginable, err := a.getUser(user.ID)
 	var notFound NotFound
 	if errors.As(err, &notFound) {
-		return Session{}, "", errs.Unauthorized
+		return Session{}, "", Unauthorized{}
 	} else if err != nil {
 		return Session{}, "", fmt.Errorf("auth_service.refreshTokens: error querying repo: %w", err)
 	}
@@ -93,7 +92,7 @@ func (a AuthService) RefreshTokens(user models.User) (Session, string, error) {
 			Int("dbTokenVersion", userFromDB.TokenVersion).
 			Int("tokenVersion", user.TokenVersion).
 			Msgf("token version not same")
-		return Session{}, "", errs.Unauthorized
+		return Session{}, "", Unauthorized{}
 	}
 
 	// generate tokens
@@ -151,7 +150,7 @@ func (a AuthService) ChangePassword(id, oldPassword, newPassword string) error {
 	loginable, err := a.getUser(id)
 	var notFound NotFound
 	if errors.As(err, &notFound) {
-		return errs.Unauthorized
+		return Unauthorized{}
 	} else if err != nil {
 		return fmt.Errorf("auth_service.changePassword: error querying repo: %w", err)
 	}
@@ -160,7 +159,7 @@ func (a AuthService) ChangePassword(id, oldPassword, newPassword string) error {
 		[]byte(loginable.GetPassword()),
 		[]byte(oldPassword),
 	); err != nil {
-		return errs.NewUnauthorized("old password is incorrect")
+		return Unauthorized{Message: "old password is incorrect"}
 	}
 
 	return a.setPassword(id, newPassword)
@@ -168,7 +167,7 @@ func (a AuthService) ChangePassword(id, oldPassword, newPassword string) error {
 
 func (a AuthService) setPassword(id, newPass string) error {
 	if newPass == "" {
-		return errs.EmptyFields("password")
+		return InvalidFields{Message: "One or more missing fields: password"}
 	}
 
 	var err error

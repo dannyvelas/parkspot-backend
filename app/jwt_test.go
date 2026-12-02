@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/dannyvelas/parkspot-backend/config"
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/require"
@@ -34,7 +33,7 @@ func TestParseResetPasswordToken_Garbage_Negative(t *testing.T) {
 	jwtService := newTestJWTService()
 
 	_, err := jwtService.ParseResetPasswordToken("not-a-jwt")
-	require.ErrorIs(t, err, errs.Unauthorized)
+	require.ErrorIs(t, err, Unauthorized{})
 }
 
 func TestParseResetPasswordToken_Expired_Negative(t *testing.T) {
@@ -48,7 +47,7 @@ func TestParseResetPasswordToken_Expired_Negative(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = jwtService.ParseResetPasswordToken(expiredToken)
-	require.ErrorIs(t, err, errs.Unauthorized)
+	require.ErrorIs(t, err, Unauthorized{})
 }
 
 func TestResetPasswordToken_RejectedByParseAccess_Negative(t *testing.T) {
@@ -58,7 +57,7 @@ func TestResetPasswordToken_RejectedByParseAccess_Negative(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = jwtService.ParseAccess(resetToken)
-	require.ErrorIs(t, err, errs.Unauthorized)
+	require.ErrorIs(t, err, Unauthorized{})
 }
 
 func TestAccessToken_RejectedByParseResetPasswordToken_Negative(t *testing.T) {
@@ -68,5 +67,5 @@ func TestAccessToken_RejectedByParseResetPasswordToken_Negative(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = jwtService.ParseResetPasswordToken(accessToken)
-	require.ErrorIs(t, err, errs.Unauthorized)
+	require.ErrorIs(t, err, Unauthorized{})
 }

@@ -98,6 +98,9 @@ func expectedResponse(exp app.Expected) (statusCode int, message string, ok bool
 	case app.InvalidFields:
 		return http.StatusBadRequest, e.Message, true
 
+	case app.Unauthorized:
+		return http.StatusUnauthorized, e.Error(), true
+
 	case app.EntityDaysTooLong:
 		entityLower := cases.Lower(language.English).String(e.Entity)
 		entityTitle := cases.Title(language.English).String(e.Entity)

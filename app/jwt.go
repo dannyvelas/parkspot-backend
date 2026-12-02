@@ -80,7 +80,7 @@ func (jwtService JWTService) ParseAccess(tokenString string) (AccessPayload, err
 		return jwtService.accessSecret, nil
 	})
 	if err != nil {
-		return AccessPayload{}, errs.Unauthorized
+		return AccessPayload{}, Unauthorized{}
 	}
 
 	if claims, ok := token.Claims.(*accessClaims); !ok {
@@ -112,7 +112,7 @@ func (jwtService JWTService) ParseResetPasswordToken(tokenString string) (string
 		return jwtService.resetSecret, nil
 	})
 	if err != nil {
-		return "", errs.Unauthorized
+		return "", Unauthorized{}
 	}
 
 	if claims, ok := token.Claims.(*resetPasswordClaims); !ok {
@@ -133,7 +133,7 @@ func (jwtService JWTService) ParseRefresh(tokenString string) (models.User, erro
 		return jwtService.refreshSecret, nil
 	})
 	if err != nil {
-		return models.User{}, errs.Unauthorized
+		return models.User{}, Unauthorized{}
 	}
 
 	if claims, ok := token.Claims.(*refreshClaims); !ok {
