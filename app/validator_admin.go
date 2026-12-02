@@ -1,37 +1,24 @@
 package app
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/dannyvelas/parkspot-backend/models"
 )
 
-type adminValidator struct {
-	firstLastRe *regexp.Regexp
-	emailRe     *regexp.Regexp
-}
-
-var createAdminValidator = adminValidator{
-	regexp.MustCompile("^[A-Za-z ]+$"),
-	regexp.MustCompile("^.+@.+$"),
-}
-
-func (v adminValidator) run(admin models.Admin) error {
+func createAdminValidator(admin models.Admin) error {
 	var errors []string
 
-	if admin.ID == "" {
-		errors = append(errors, "id cannot be empty")
-	}
-	if !v.firstLastRe.MatchString(admin.FirstName) {
-		errors = append(errors, "first name can only be alphabetic letters and spaces")
-	}
-	if !v.firstLastRe.MatchString(admin.LastName) {
-		errors = append(errors, "last name can only be alphabetic letters and spaces")
-	}
-	if !v.emailRe.MatchString(admin.Email) {
-		errors = append(errors, "email must be a sequence of characters separated by an '@' character.")
-	}
+	requireNonEmpty("id", admin.ID, &errors)
+
+	formatIfPresent(admin.FirstName, nameFormatRe, "first name can only be alphabetic letters and spaces", &errors)
+	requireNonEmpty("first name", admin.FirstName, &errors)
+
+	formatIfPresent(admin.LastName, nameFormatRe, "last name can only be alphabetic letters and spaces", &errors)
+	requireNonEmpty("last name", admin.LastName, &errors)
+
+	formatIfPresent(admin.Email, emailFormatRe, "email must be a sequence of characters separated by an '@' character.", &errors)
+	requireNonEmpty("email", admin.Email, &errors)
 
 	if len(errors) != 0 {
 		return InvalidFields{Message: strings.Join(errors, ". ")}
