@@ -55,7 +55,14 @@ func (s PermitService) GetAll(status models.Status, limit, page int, reversed bo
 }
 
 func (s PermitService) GetOne(id int) (models.Permit, error) {
-	return s.permitRepo.GetOne(id)
+	permit, err := s.permitRepo.GetOne(id)
+	if errors.Is(err, storage.NotFound) {
+		return models.Permit{}, NotFound{Resource: "permit"}
+	} else if err != nil {
+		return models.Permit{}, err
+	}
+
+	return permit, nil
 }
 
 func (s PermitService) Delete(id int) error {
@@ -127,9 +134,9 @@ func (s PermitService) Update(updatedFields models.Permit) (models.Permit, error
 		return models.Permit{}, fmt.Errorf("error updating permit from permitRepo: %w", err)
 	}
 
-	permit, err := s.permitRepo.GetOne(updatedFields.ID)
+	permit, err := s.GetOne(updatedFields.ID)
 	if err != nil {
-		return models.Permit{}, fmt.Errorf("error getting permit from permitRepo: %w", err)
+		return models.Permit{}, err
 	}
 
 	return permit, nil
@@ -138,11 +145,12 @@ func (s PermitService) Update(updatedFields models.Permit) (models.Permit, error
 // helpers
 func (s PermitService) populatePermitCarFields(p models.Permit, residentUnlimDays bool) (models.Permit, error) {
 	associatedCar, err := s.findCar(p)
-	if !errors.Is(err, storage.NotFound) && err != nil {
+	var notFound NotFound
+	if !errors.As(err, &notFound) && err != nil {
 		return models.Permit{}, err
 	}
 
-	if errors.Is(err, storage.NotFound) {
+	if errors.As(err, &notFound) {
 		if p.CarID != "" {
 			// the caller asked for a specific, pre-existing car that doesn't exist:
 			// this is an error, not a signal to create a new car

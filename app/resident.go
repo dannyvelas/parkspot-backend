@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/dannyvelas/parkspot-backend/models"
@@ -41,7 +42,14 @@ func (s ResidentService) GetAll(limit, page int, search string) (models.ListWith
 }
 
 func (s ResidentService) GetOne(id string) (models.Resident, error) {
-	return s.residentRepo.GetOne(id)
+	resident, err := s.residentRepo.GetOne(id)
+	if errors.Is(err, storage.NotFound) {
+		return models.Resident{}, NotFound{Resource: "resident"}
+	} else if err != nil {
+		return models.Resident{}, err
+	}
+
+	return resident, nil
 }
 
 func (s ResidentService) Update(desiredResident models.Resident) (models.Resident, error) {
@@ -66,7 +74,9 @@ func (s ResidentService) Update(desiredResident models.Resident) (models.Residen
 	}
 
 	err := s.residentRepo.Update(desiredResident)
-	if err != nil {
+	if errors.Is(err, storage.NotFound) {
+		return models.Resident{}, NotFound{Resource: "resident"}
+	} else if err != nil {
 		return models.Resident{}, fmt.Errorf("residentService.Update: Error updating resident: %w", err)
 	}
 

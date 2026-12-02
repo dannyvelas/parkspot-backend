@@ -3,10 +3,8 @@ package app
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"testing"
 
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage/psql"
 	"github.com/imdario/mergo"
@@ -65,10 +63,10 @@ func (suite *carTestSuite) TestEdit_CarDNE_Negative() {
 	_, err := suite.carService.Update(carWithIDThatDNE)
 	require.Error(suite.T(), err, "No error encountered when editing a non-existing car")
 
-	var apiErr *errs.APIErr
-	require.ErrorAsf(suite.T(), err, &apiErr, "Couldn't cast error to apiErr. Error is: %v", err)
+	var notFound NotFound
+	require.ErrorAsf(suite.T(), err, &notFound, "Couldn't cast error to NotFound. Error is: %v", err)
 
-	require.Equal(suite.T(), http.StatusNotFound, apiErr.StatusCode, "response was: %v", apiErr.Error())
+	require.Equal(suite.T(), "car", notFound.Resource)
 }
 
 func (suite *carTestSuite) TestEdit_Car_Positive() {

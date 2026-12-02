@@ -22,7 +22,9 @@ func NewAdminService(adminRepo storage.AdminRepo) AdminService {
 
 func (s AdminService) GetOne(id string) (models.Admin, error) {
 	admin, err := s.adminRepo.GetOne(id)
-	if err != nil {
+	if errors.Is(err, storage.NotFound) {
+		return models.Admin{}, NotFound{Resource: "admin"}
+	} else if err != nil {
 		return models.Admin{}, err
 	}
 
