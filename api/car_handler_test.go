@@ -47,7 +47,7 @@ func (suite *carRouterSuite) SetupSuite() {
 	suite.testServer = httptest.NewServer(router)
 
 	// owner of car must exist before creating test car
-	if _, err := suite.app.ResidentService.Create(models.TestResident); err != nil {
+	if _, err := suite.app.ResidentService.Create(adminActor, models.TestResident); err != nil {
 		log.Fatal().Msgf("error creating test resident: %v", err.Error())
 	}
 }
@@ -62,7 +62,7 @@ func (suite *carRouterSuite) TearDownSuite() {
 
 func (suite *carRouterSuite) SetupTest() {
 	// create fresh instance of car before each test
-	if _, err := suite.app.CarService.Create(models.TestCar); err != nil {
+	if _, err := suite.app.CarService.Create(adminActor, models.TestCar); err != nil {
 		suite.TearDownSuite()
 		suite.T().Fatalf("tearing down because failed to create resident: %v", err)
 	}
@@ -70,7 +70,7 @@ func (suite *carRouterSuite) SetupTest() {
 
 func (suite *carRouterSuite) TearDownTest() {
 	// delete car after each test
-	if err := suite.app.CarService.Delete(models.TestCar.ID); err != nil {
+	if err := suite.app.CarService.Delete(adminActor, models.TestCar.ID); err != nil {
 		suite.TearDownSuite()
 		suite.T().Fatalf("tearing down because failed to create resident: %v", err)
 	}

@@ -27,19 +27,13 @@ func (h visitorHandler) get(status models.Status) http.HandlerFunc {
 		page := util.ToPosInt(r.URL.Query().Get("page"))
 		search := r.URL.Query().Get("search")
 
-		ctx := r.Context()
-		accessPayload, err := ctxGetAccessPayload(ctx)
+		actor, err := ctxGetAccessPayload(r.Context())
 		if err != nil {
-			respondError(w, r, fmt.Errorf("visitor_router.getVisitorsOfResident: %w", err))
+			respondError(w, r, fmt.Errorf("visitor_handler.get: error getting access payload: %w", err))
 			return
 		}
 
-		residentID := ""
-		if accessPayload.Role == models.ResidentRole {
-			residentID = accessPayload.ID
-		}
-
-		visitorsWithMetadata, err := h.visitorService.Get(status, limit, page, search, residentID)
+		visitorsWithMetadata, err := h.visitorService.Get(actor, status, limit, page, search, "")
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -57,22 +51,13 @@ func (h visitorHandler) create() http.HandlerFunc {
 			return
 		}
 
-		ctx := r.Context()
-		accessPayload, err := ctxGetAccessPayload(ctx)
+		actor, err := ctxGetAccessPayload(r.Context())
 		if err != nil {
-			respondError(w, r, fmt.Errorf("visitor_handler.create(): error getting access payload: %w", err))
+			respondError(w, r, fmt.Errorf("visitor_handler.create: error getting access payload: %w", err))
 			return
 		}
 
-		if desiredVisitor.ResidentID != "" && desiredVisitor.ResidentID != accessPayload.ID {
-			respondError(w, r, BadRequest("Residents cannot create a visitor for another resident"))
-			return
-		}
-		if desiredVisitor.ResidentID == "" {
-			desiredVisitor.ResidentID = accessPayload.ID
-		}
-
-		visitor, err := h.visitorService.Create(desiredVisitor)
+		visitor, err := h.visitorService.Create(actor, desiredVisitor)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -90,25 +75,13 @@ func (h visitorHandler) deleteOne() http.HandlerFunc {
 			return
 		}
 
-		ctx := r.Context()
-		accessPayload, err := ctxGetAccessPayload(ctx)
+		actor, err := ctxGetAccessPayload(r.Context())
 		if err != nil {
 			respondError(w, r, fmt.Errorf("visitor_handler.deleteOne: error getting access payload: %w", err))
 			return
 		}
 
-		visitorToDelete, err := h.visitorService.GetOne(id)
-		if err != nil {
-			respondError(w, r, err)
-			return
-		}
-
-		if visitorToDelete.ResidentID != accessPayload.ID {
-			respondError(w, r, app.Unauthorized{})
-			return
-		}
-
-		if err := h.visitorService.Delete(id); err != nil {
+		if err := h.visitorService.Delete(actor, id); err != nil {
 			respondError(w, r, err)
 			return
 		}

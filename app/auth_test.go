@@ -50,7 +50,7 @@ func (suite *authTestSuite) SetupSuite() {
 
 func (suite *authTestSuite) SetupTest() {
 	// create resident
-	if _, err := suite.residentService.Create(models.TestResident); err != nil {
+	if _, err := suite.residentService.Create(testActor, models.TestResident); err != nil {
 		suite.T().Fatalf("failed to create resident: %v", err)
 	}
 }
@@ -74,7 +74,7 @@ func (suite *authTestSuite) Test_setPassword() {
 		require.NoError(suite.T(), fmt.Errorf("error resetting password: %v", err))
 	}
 
-	resident, err := suite.residentService.GetOne(models.TestResident.ID)
+	resident, err := suite.residentService.GetOne(testActor, models.TestResident.ID)
 	if err != nil {
 		require.NoError(suite.T(), fmt.Errorf("error getting resident from database: %v", err))
 	}
@@ -92,7 +92,7 @@ func (suite *authTestSuite) TestChangePassword_CorrectOldPassword_Positive() {
 	err := suite.authService.ChangePassword(models.TestResident.ID, models.TestResident.Password, desiredPassword)
 	require.NoError(suite.T(), err)
 
-	resident, err := suite.residentService.GetOne(models.TestResident.ID)
+	resident, err := suite.residentService.GetOne(testActor, models.TestResident.ID)
 	require.NoError(suite.T(), err)
 
 	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(desiredPassword))
@@ -110,7 +110,7 @@ func (suite *authTestSuite) TestChangePassword_WrongOldPassword_Negative() {
 	require.ErrorAs(suite.T(), err, &unauthorized)
 	require.Equal(suite.T(), "old password is incorrect", unauthorized.Message)
 
-	resident, err := suite.residentService.GetOne(models.TestResident.ID)
+	resident, err := suite.residentService.GetOne(testActor, models.TestResident.ID)
 	require.NoError(suite.T(), err)
 
 	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(models.TestResident.Password))
@@ -128,7 +128,7 @@ func (suite *authTestSuite) TestResetPassword_ValidToken_Positive() {
 	err = suite.authService.ResetPassword(token, desiredPassword)
 	require.NoError(suite.T(), err)
 
-	resident, err := suite.residentService.GetOne(models.TestResident.ID)
+	resident, err := suite.residentService.GetOne(testActor, models.TestResident.ID)
 	require.NoError(suite.T(), err)
 
 	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(desiredPassword))
@@ -146,7 +146,7 @@ func (suite *authTestSuite) TestResetPassword_InvalidToken_Negative() {
 	require.ErrorAs(suite.T(), err, &unauthorized)
 	require.Equal(suite.T(), "", unauthorized.Message)
 
-	resident, err := suite.residentService.GetOne(models.TestResident.ID)
+	resident, err := suite.residentService.GetOne(testActor, models.TestResident.ID)
 	require.NoError(suite.T(), err)
 
 	err = bcrypt.CompareHashAndPassword([]byte(resident.Password), []byte(models.TestResident.Password))
