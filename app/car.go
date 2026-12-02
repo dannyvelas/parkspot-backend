@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/dannyvelas/parkspot-backend/models"
@@ -46,11 +47,25 @@ func (s CarService) GetAll(limit, page int, reversed bool, search, residentID st
 }
 
 func (s CarService) GetOne(id string) (models.Car, error) {
-	return s.carRepo.GetOne(id)
+	car, err := s.carRepo.GetOne(id)
+	if errors.Is(err, storage.NotFound) {
+		return models.Car{}, NotFound{Resource: "car"}
+	} else if err != nil {
+		return models.Car{}, err
+	}
+
+	return car, nil
 }
 
 func (s CarService) GetOneByLicensePlate(licensePlate string) (models.Car, error) {
-	return s.carRepo.GetOneByLicensePlate(licensePlate)
+	car, err := s.carRepo.GetOneByLicensePlate(licensePlate)
+	if errors.Is(err, storage.NotFound) {
+		return models.Car{}, NotFound{Resource: "car"}
+	} else if err != nil {
+		return models.Car{}, err
+	}
+
+	return car, nil
 }
 
 func (s CarService) Delete(id string) error {
@@ -77,13 +92,15 @@ func (s CarService) Update(updatedFields models.Car) (models.Car, error) {
 	}
 
 	err := s.carRepo.Update(updatedFields)
-	if err != nil {
+	if errors.Is(err, storage.NotFound) {
+		return models.Car{}, NotFound{Resource: "car"}
+	} else if err != nil {
 		return models.Car{}, fmt.Errorf("error updating car from carRepo: %w", err)
 	}
 
-	car, err := s.carRepo.GetOne(updatedFields.ID)
+	car, err := s.GetOne(updatedFields.ID)
 	if err != nil {
-		return models.Car{}, fmt.Errorf("error getting car from carRepo: %w", err)
+		return models.Car{}, err
 	}
 
 	return car, nil

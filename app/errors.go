@@ -87,6 +87,13 @@ type AllEditFieldsEmpty struct {
 func (e AllEditFieldsEmpty) Error() string { return "all edit fields (" + e.Fields + ") are empty" }
 func (AllEditFieldsEmpty) expected()       {}
 
+type NotFound struct {
+	Resource string
+}
+
+func (e NotFound) Error() string { return e.Resource + " not found" }
+func (NotFound) expected()       {}
+
 var (
 	ErrResidentQuotaFieldsNil = errs.NewSentinel("ErrResidentQuotaFieldsNil", "resident's UnlimDays or AmtParkingDaysUsed is nil")
 	ErrJWTGenerating          = errs.NewSentinel("ErrJWTGenerating", "error generating JWT")

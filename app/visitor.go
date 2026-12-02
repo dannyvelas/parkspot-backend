@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/dannyvelas/parkspot-backend/models"
@@ -45,7 +46,14 @@ func (s VisitorService) Get(status models.Status, limit, page int, search, resid
 }
 
 func (s VisitorService) GetOne(id string) (models.Visitor, error) {
-	return s.visitorRepo.GetOne(id)
+	visitor, err := s.visitorRepo.GetOne(id)
+	if errors.Is(err, storage.NotFound) {
+		return models.Visitor{}, NotFound{Resource: "visitor"}
+	} else if err != nil {
+		return models.Visitor{}, err
+	}
+
+	return visitor, nil
 }
 
 func (s VisitorService) Create(desiredVisitor models.Visitor) (models.Visitor, error) {

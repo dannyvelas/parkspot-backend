@@ -2,10 +2,8 @@ package app
 
 import (
 	"fmt"
-	"net/http"
 	"testing"
 
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/util"
@@ -126,8 +124,8 @@ func (suite *residentTestSuite) TestEdit_ResidentDNE_Negative() {
 	_, err := suite.residentService.Update(residentThatDNE)
 	require.NotNil(suite.T(), err, "no error encountered when editing a non-existing resident")
 
-	var apiErr *errs.APIErr
-	require.ErrorAs(suite.T(), err, &apiErr, "couldn't cast error to apiErr. Error is: %v", err)
+	var notFound NotFound
+	require.ErrorAs(suite.T(), err, &notFound, "couldn't cast error to NotFound. Error is: %v", err)
 
-	suite.Equal(http.StatusNotFound, apiErr.StatusCode)
+	suite.Equal("resident", notFound.Resource)
 }

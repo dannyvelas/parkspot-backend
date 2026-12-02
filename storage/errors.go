@@ -1,14 +1,14 @@
 package storage
 
 import (
+	"errors"
 	"fmt"
-	"net/http"
 
 	"github.com/dannyvelas/parkspot-backend/errs"
 )
 
 var (
-	NotFound = errs.NewAPIErr(http.StatusNotFound, "not found")
+	NotFound = errors.New("not found")
 
 	ErrDBConnecting      = errs.NewSentinel("ErrDBConnecting", "error connecting to database")
 	ErrDBQuery           = errs.NewSentinel("ErrDBQuery", "error querying database")
@@ -20,6 +20,6 @@ var (
 	ErrDBPinging         = errs.NewSentinel("ErrDBPinging", "error pinging database")
 )
 
-func NewNotFound(resource string) *errs.APIErr {
-	return errs.NewAPIErrFromError(http.StatusNotFound, fmt.Errorf("%s %w", resource, NotFound))
+func NewNotFound(resource string) error {
+	return fmt.Errorf("%s %w", resource, NotFound)
 }
