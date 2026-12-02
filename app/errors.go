@@ -94,6 +94,18 @@ type NotFound struct {
 func (e NotFound) Error() string { return e.Resource + " not found" }
 func (NotFound) expected()       {}
 
+type Unauthorized struct {
+	Message string // empty for the bare case
+}
+
+func (e Unauthorized) Error() string {
+	if e.Message == "" {
+		return "unauthorized"
+	}
+	return e.Message + " unauthorized"
+}
+func (Unauthorized) expected() {}
+
 type InvalidFields struct {
 	Message string
 }

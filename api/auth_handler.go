@@ -8,7 +8,6 @@ import (
 
 	"github.com/dannyvelas/parkspot-backend/app"
 	"github.com/dannyvelas/parkspot-backend/config"
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/rs/zerolog/log"
 )
 
@@ -69,7 +68,7 @@ func (h authHandler) refreshTokens() http.HandlerFunc {
 		cookie, err := r.Cookie(config.RefreshCookieKey)
 		if err != nil {
 			log.Debug().Msgf("could not find cookie")
-			respondError(w, r, errs.Unauthorized)
+			respondError(w, r, app.Unauthorized{})
 			return
 		}
 
@@ -102,7 +101,7 @@ func (h authHandler) sendResetPasswordEmail() http.HandlerFunc {
 			respondError(w, r, Malformed("id object"))
 			return
 		} else if payload.ID == "" {
-			respondError(w, r, errs.EmptyFields("id"))
+			respondError(w, r, app.InvalidFields{Message: "One or more missing fields: id"})
 			return
 		}
 

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/dannyvelas/parkspot-backend/app"
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/rs/zerolog/log"
 )
@@ -26,7 +25,7 @@ func (m authMiddleware) authenticate(firstRole models.Role, roles ...models.Role
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
 			if !strings.HasPrefix(authHeader, "Bearer ") {
-				respondError(w, r, errs.Unauthorized)
+				respondError(w, r, app.Unauthorized{})
 				return
 			}
 
@@ -41,7 +40,7 @@ func (m authMiddleware) authenticate(firstRole models.Role, roles ...models.Role
 			userHasPermittedRole := slices.Contains(permittedRoles, accessPayload.Role)
 			if !userHasPermittedRole {
 				log.Debug().Msgf("User role: %s, not in permittedRoles: %v", accessPayload.Role, permittedRoles)
-				respondError(w, r, errs.Unauthorized)
+				respondError(w, r, app.Unauthorized{})
 				return
 			}
 

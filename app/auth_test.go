@@ -3,12 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"testing"
 	"time"
 
 	"github.com/dannyvelas/parkspot-backend/config"
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage/psql"
 	"github.com/golang-jwt/jwt/v4"
@@ -108,9 +106,9 @@ func (suite *authTestSuite) TestChangePassword_WrongOldPassword_Negative() {
 	err := suite.authService.ChangePassword(models.TestResident.ID, "wrongOldPassword", "newPass")
 	require.Error(suite.T(), err)
 
-	var apiErr *errs.APIErr
-	require.ErrorAs(suite.T(), err, &apiErr)
-	require.Equal(suite.T(), http.StatusUnauthorized, apiErr.StatusCode)
+	var unauthorized Unauthorized
+	require.ErrorAs(suite.T(), err, &unauthorized)
+	require.Equal(suite.T(), "old password is incorrect", unauthorized.Message)
 
 	resident, err := suite.residentService.GetOne(models.TestResident.ID)
 	require.NoError(suite.T(), err)
@@ -144,9 +142,9 @@ func (suite *authTestSuite) TestResetPassword_InvalidToken_Negative() {
 	err := suite.authService.ResetPassword("garbage", "newPass")
 	require.Error(suite.T(), err)
 
-	var apiErr *errs.APIErr
-	require.ErrorAs(suite.T(), err, &apiErr)
-	require.Equal(suite.T(), http.StatusUnauthorized, apiErr.StatusCode)
+	var unauthorized Unauthorized
+	require.ErrorAs(suite.T(), err, &unauthorized)
+	require.Equal(suite.T(), "", unauthorized.Message)
 
 	resident, err := suite.residentService.GetOne(models.TestResident.ID)
 	require.NoError(suite.T(), err)
@@ -169,7 +167,7 @@ func (suite *authTestSuite) TestResetPassword_ExpiredToken_Negative() {
 	err = suite.authService.ResetPassword(expiredToken, "newPass")
 	require.Error(suite.T(), err)
 
-	var apiErr *errs.APIErr
-	require.ErrorAs(suite.T(), err, &apiErr)
-	require.Equal(suite.T(), http.StatusUnauthorized, apiErr.StatusCode)
+	var unauthorized Unauthorized
+	require.ErrorAs(suite.T(), err, &unauthorized)
+	require.Equal(suite.T(), "", unauthorized.Message)
 }

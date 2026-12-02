@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/dannyvelas/parkspot-backend/app"
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/util"
 	"github.com/go-chi/chi/v5"
@@ -105,7 +104,7 @@ func (h visitorHandler) deleteOne() http.HandlerFunc {
 		}
 
 		if visitorToDelete.ResidentID != accessPayload.ID {
-			respondError(w, r, errs.Unauthorized)
+			respondError(w, r, app.Unauthorized{})
 			return
 		}
 

@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/dannyvelas/parkspot-backend/app"
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/util"
 	"github.com/go-chi/chi/v5"
@@ -73,7 +72,7 @@ func (h carHandler) deleteOne() http.HandlerFunc {
 		}
 
 		if accessPayload.Role == models.ResidentRole && carToDelete.ResidentID != accessPayload.ID {
-			respondError(w, r, errs.NewUnauthorized("resident cannot delete car of another resident"))
+			respondError(w, r, app.Unauthorized{Message: "resident cannot delete car of another resident"})
 			return
 		}
 
@@ -108,7 +107,7 @@ func (h carHandler) getOne() http.HandlerFunc {
 		}
 
 		if accessPayload.Role == models.ResidentRole && car.ResidentID != accessPayload.ID {
-			respondError(w, r, errs.NewUnauthorized("resident cannot view car of another resident"))
+			respondError(w, r, app.Unauthorized{Message: "resident cannot view car of another resident"})
 			return
 		}
 
@@ -142,12 +141,12 @@ func (h carHandler) edit() http.HandlerFunc {
 		}
 
 		if accessPayload.Role == models.ResidentRole && carToEdit.ResidentID != accessPayload.ID {
-			respondError(w, r, errs.NewUnauthorized("resident cannot edit car of another resident"))
+			respondError(w, r, app.Unauthorized{Message: "resident cannot edit car of another resident"})
 			return
 		}
 
 		if accessPayload.Role == models.ResidentRole && editCarReq.AmtParkingDaysUsed != nil {
-			respondError(w, r, errs.NewUnauthorized("resident cannot set amtParkingDaysUsed of a car"))
+			respondError(w, r, app.Unauthorized{Message: "resident cannot set amtParkingDaysUsed of a car"})
 			return
 		}
 
@@ -178,7 +177,7 @@ func (h carHandler) create() http.HandlerFunc {
 
 		if accessPayload.Role == models.ResidentRole {
 			if desiredCar.ResidentID != "" && desiredCar.ResidentID != accessPayload.ID {
-				respondError(w, r, errs.NewUnauthorized("resident cannot create car for another resident"))
+				respondError(w, r, app.Unauthorized{Message: "resident cannot create car for another resident"})
 				return
 			}
 			if desiredCar.ResidentID == "" {
@@ -220,7 +219,7 @@ func (h carHandler) getOfResident() http.HandlerFunc {
 		}
 
 		if accessPayload.Role == models.ResidentRole && residentID != accessPayload.ID {
-			respondError(w, r, errs.NewUnauthorized("resident cannot view cars of another resident"))
+			respondError(w, r, app.Unauthorized{Message: "resident cannot view cars of another resident"})
 			return
 		}
 
