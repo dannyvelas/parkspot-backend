@@ -1,10 +1,9 @@
-package validator
+package app
 
 import (
 	"regexp"
 	"strings"
 
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 )
 
@@ -30,7 +29,7 @@ var (
 	}
 )
 
-func (v carValidator) Run(car models.Car) *errs.APIErr {
+func (v carValidator) Run(car models.Car) error {
 	var errors []string
 
 	if !v.licensePlateRe.MatchString(car.LicensePlate) {
@@ -55,7 +54,7 @@ func (v carValidator) Run(car models.Car) *errs.APIErr {
 	}
 
 	if len(errors) != 0 {
-		return errs.InvalidFields(strings.Join(errors, ". "))
+		return InvalidFields{Message: strings.Join(errors, ". ")}
 	}
 
 	return nil

@@ -3,12 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"testing"
 	"time"
 
 	"github.com/dannyvelas/parkspot-backend/config"
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage/psql"
 	"github.com/dannyvelas/parkspot-backend/util"
@@ -198,8 +196,8 @@ func (suite *permitTestSuite) TestCreate_CarInvalidFields() {
 	_, err := suite.permitService.Create(activeFor24Hrs(desiredPermit, 0))
 	require.NotNil(suite.T(), err)
 
-	var apiErr *errs.APIErr
-	require.ErrorAs(suite.T(), err, &apiErr, "expected error to be instance of api error")
+	var invalidFields InvalidFields
+	require.ErrorAs(suite.T(), err, &invalidFields, "expected error to be InvalidFields")
 }
 
 func (suite *permitTestSuite) TestCreate_NoStartNoEnd_ErrMissing() {
@@ -211,11 +209,9 @@ func (suite *permitTestSuite) TestCreate_NoStartNoEnd_ErrMissing() {
 		Model:        "model",
 	}
 
-	var apiErr *errs.APIErr
+	var invalidFields InvalidFields
 	_, err := suite.permitService.Create(desiredPermit)
-	require.ErrorAs(suite.T(), err, &apiErr, "expected error to be instance of apiErr")
-
-	suite.Equal(http.StatusBadRequest, apiErr.StatusCode)
+	require.ErrorAs(suite.T(), err, &invalidFields, "expected error to be InvalidFields")
 }
 
 func (suite *permitTestSuite) TestCreate_AddsResDays() {

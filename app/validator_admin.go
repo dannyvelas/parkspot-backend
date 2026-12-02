@@ -1,10 +1,9 @@
-package validator
+package app
 
 import (
 	"regexp"
 	"strings"
 
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 )
 
@@ -18,7 +17,7 @@ var CreateAdmin = adminValidator{
 	regexp.MustCompile("^.+@.+$"),
 }
 
-func (v adminValidator) Run(admin models.Admin) *errs.APIErr {
+func (v adminValidator) Run(admin models.Admin) error {
 	var errors []string
 
 	if admin.ID == "" {
@@ -35,7 +34,7 @@ func (v adminValidator) Run(admin models.Admin) *errs.APIErr {
 	}
 
 	if len(errors) != 0 {
-		return errs.InvalidFields(strings.Join(errors, ". "))
+		return InvalidFields{Message: strings.Join(errors, ". ")}
 	}
 
 	return nil

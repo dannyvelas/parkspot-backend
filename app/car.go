@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/dannyvelas/parkspot-backend/models"
-	"github.com/dannyvelas/parkspot-backend/models/validator"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 )
@@ -76,7 +75,7 @@ func (s CarService) Update(updatedFields models.Car) (models.Car, error) {
 	if updatedFields.LicensePlate == "" && updatedFields.Color == "" && updatedFields.Make == "" && updatedFields.Model == "" && updatedFields.AmtParkingDaysUsed == nil {
 		return models.Car{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model, amtParkingDaysUsed"}
 	}
-	if err := validator.EditCar.Run(updatedFields); err != nil {
+	if err := EditCar.Run(updatedFields); err != nil {
 		return models.Car{}, err
 	}
 
@@ -107,7 +106,7 @@ func (s CarService) Update(updatedFields models.Car) (models.Car, error) {
 }
 
 func (s CarService) Create(desiredCar models.Car) (models.Car, error) {
-	if err := validator.CreateCar.Run(desiredCar); err != nil {
+	if err := CreateCar.Run(desiredCar); err != nil {
 		return models.Car{}, err
 	}
 	if residents, err := s.residentRepo.SelectWhere(models.Resident{ID: desiredCar.ResidentID}); err != nil {

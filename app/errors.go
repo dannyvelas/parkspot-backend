@@ -94,6 +94,13 @@ type NotFound struct {
 func (e NotFound) Error() string { return e.Resource + " not found" }
 func (NotFound) expected()       {}
 
+type InvalidFields struct {
+	Message string
+}
+
+func (e InvalidFields) Error() string { return e.Message }
+func (InvalidFields) expected()       {}
+
 var (
 	ErrResidentQuotaFieldsNil = errs.NewSentinel("ErrResidentQuotaFieldsNil", "resident's UnlimDays or AmtParkingDaysUsed is nil")
 	ErrJWTGenerating          = errs.NewSentinel("ErrJWTGenerating", "error generating JWT")

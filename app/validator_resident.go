@@ -1,10 +1,9 @@
-package validator
+package app
 
 import (
 	"regexp"
 	"strings"
 
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 )
 
@@ -33,7 +32,7 @@ var (
 	}
 )
 
-func (v residentValidator) Run(resident models.Resident) *errs.APIErr {
+func (v residentValidator) Run(resident models.Resident) error {
 	var errors []string
 
 	if !v.firstLastRe.MatchString(resident.FirstName) {
@@ -58,7 +57,7 @@ func (v residentValidator) Run(resident models.Resident) *errs.APIErr {
 	}
 
 	if len(errors) != 0 {
-		return errs.InvalidFields(strings.Join(errors, ". "))
+		return InvalidFields{Message: strings.Join(errors, ". ")}
 	}
 
 	return nil

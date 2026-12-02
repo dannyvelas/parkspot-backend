@@ -95,6 +95,9 @@ func expectedResponse(exp app.Expected) (statusCode int, message string, ok bool
 	case app.NotFound:
 		return http.StatusNotFound, e.Resource + " not found", true
 
+	case app.InvalidFields:
+		return http.StatusBadRequest, e.Message, true
+
 	case app.EntityDaysTooLong:
 		entityLower := cases.Lower(language.English).String(e.Entity)
 		entityTitle := cases.Title(language.English).String(e.Entity)

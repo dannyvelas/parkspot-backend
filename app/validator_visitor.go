@@ -1,9 +1,8 @@
-package validator
+package app
 
 import (
 	"strings"
 
-	"github.com/dannyvelas/parkspot-backend/errs"
 	"github.com/dannyvelas/parkspot-backend/models"
 )
 
@@ -11,7 +10,7 @@ type visitorValidator struct{}
 
 var CreateVisitor = visitorValidator{}
 
-func (v visitorValidator) Run(visitor models.Visitor) *errs.APIErr {
+func (v visitorValidator) Run(visitor models.Visitor) error {
 	var errors []string
 
 	if visitor.FirstName == "" {
@@ -44,7 +43,7 @@ func (v visitorValidator) Run(visitor models.Visitor) *errs.APIErr {
 	}
 
 	if len(errors) != 0 {
-		return errs.InvalidFields(strings.Join(errors, ". "))
+		return InvalidFields{Message: strings.Join(errors, ". ")}
 	}
 
 	return nil
