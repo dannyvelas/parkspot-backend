@@ -12,12 +12,12 @@ type adminValidator struct {
 	emailRe     *regexp.Regexp
 }
 
-var CreateAdmin = adminValidator{
+var createAdminValidator = adminValidator{
 	regexp.MustCompile("^[A-Za-z ]+$"),
 	regexp.MustCompile("^.+@.+$"),
 }
 
-func (v adminValidator) Run(admin models.Admin) error {
+func (v adminValidator) run(admin models.Admin) error {
 	var errors []string
 
 	if admin.ID == "" {

@@ -123,7 +123,7 @@ func (s PermitService) Update(updatedFields models.Permit) (models.Permit, error
 	}
 	{
 		car := models.Car{LicensePlate: updatedFields.LicensePlate, Color: updatedFields.Color, Make: updatedFields.Make, Model: updatedFields.Model}
-		if err := EditCar.Run(car); err != nil {
+		if err := editCarValidator.run(car); err != nil {
 			return models.Permit{}, err
 		}
 	}

@@ -52,14 +52,14 @@ func (s ResidentService) GetOne(id string) (models.Resident, error) {
 }
 
 func (s ResidentService) Update(desiredResident models.Resident) (models.Resident, error) {
-	// this check goes here; not in `validator.EditResident` bc this err is mut. exclusive w those errs
+	// this check goes here; not in `editResidentValidator` bc this err is mut. exclusive w those errs
 	if desiredResident.FirstName == "" && desiredResident.LastName == "" &&
 		desiredResident.Phone == "" && desiredResident.Email == "" && desiredResident.Password == "" &&
 		desiredResident.UnlimDays == nil && desiredResident.AmtParkingDaysUsed == nil {
 		return models.Resident{}, AllEditFieldsEmpty{Fields: "firstName, lastName, phone, email, unlimDays, amtParkingDaysUsed"}
 	}
 
-	if err := EditResident.Run(desiredResident); err != nil {
+	if err := editResidentValidator.run(desiredResident); err != nil {
 		return models.Resident{}, err
 	}
 
@@ -96,7 +96,7 @@ func (s ResidentService) Delete(id string) error {
 }
 
 func (s ResidentService) Create(desiredRes models.Resident) (models.Resident, error) {
-	if err := CreateResident.Run(desiredRes); err != nil {
+	if err := createResidentValidator.run(desiredRes); err != nil {
 		return models.Resident{}, err
 	}
 

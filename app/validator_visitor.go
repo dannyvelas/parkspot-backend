@@ -8,9 +8,9 @@ import (
 
 type visitorValidator struct{}
 
-var CreateVisitor = visitorValidator{}
+var createVisitorValidator = visitorValidator{}
 
-func (v visitorValidator) Run(visitor models.Visitor) error {
+func (v visitorValidator) run(visitor models.Visitor) error {
 	var errors []string
 
 	if visitor.FirstName == "" {

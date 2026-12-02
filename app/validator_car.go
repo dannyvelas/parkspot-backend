@@ -15,13 +15,13 @@ type carValidator struct {
 }
 
 var (
-	CreateCar = carValidator{
+	createCarValidator = carValidator{
 		regexp.MustCompile("^[A-Za-z0-9]+$"),
 		regexp.MustCompile("^[A-Za-z]+$"),
 		regexp.MustCompile("^[A-Za-z0-9 -]+$"),
 		nil,
 	}
-	EditCar = carValidator{
+	editCarValidator = carValidator{
 		regexp.MustCompile("^[A-Za-z0-9]*$"),
 		regexp.MustCompile("^[A-Za-z]*$"),
 		regexp.MustCompile("^[A-Za-z0-9 -]*$"),
@@ -29,7 +29,7 @@ var (
 	}
 )
 
-func (v carValidator) Run(car models.Car) error {
+func (v carValidator) run(car models.Car) error {
 	var errors []string
 
 	if !v.licensePlateRe.MatchString(car.LicensePlate) {

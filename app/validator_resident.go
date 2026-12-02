@@ -16,14 +16,14 @@ type residentValidator struct {
 }
 
 var (
-	CreateResident = residentValidator{
+	createResidentValidator = residentValidator{
 		regexp.MustCompile("^[A-Za-z ]+$"),
 		regexp.MustCompile(`^\d{1,20}$`),
 		regexp.MustCompile("^.+@.+$"),
 		false,
 		nil,
 	}
-	EditResident = residentValidator{
+	editResidentValidator = residentValidator{
 		regexp.MustCompile("^[A-Za-z ]*$"),
 		regexp.MustCompile(`^\d{0,20}$`),
 		regexp.MustCompile("^(.+@.+$|)$"),
@@ -32,7 +32,7 @@ var (
 	}
 )
 
-func (v residentValidator) Run(resident models.Resident) error {
+func (v residentValidator) run(resident models.Resident) error {
 	var errors []string
 
 	if !v.firstLastRe.MatchString(resident.FirstName) {
