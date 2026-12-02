@@ -186,6 +186,15 @@ func (h carHandler) create() http.HandlerFunc {
 			}
 		}
 
+		if desiredCar.ID != "" && !util.IsUUIDV4(desiredCar.ID) {
+			respondError(w, r, IDNotUUID)
+			return
+		}
+		if !models.IsResidentID(desiredCar.ResidentID) {
+			respondError(w, r, InvalidResID)
+			return
+		}
+
 		car, err := h.carService.Create(desiredCar)
 		if err != nil {
 			respondError(w, r, err)

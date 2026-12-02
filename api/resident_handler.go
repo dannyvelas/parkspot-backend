@@ -68,6 +68,10 @@ func (h residentHandler) edit() http.HandlerFunc {
 			respondError(w, r, MissingIDField)
 			return
 		}
+		if !models.IsResidentID(editResidentReq.ID) {
+			respondError(w, r, InvalidResID)
+			return
+		}
 		if editResidentReq.Password != "" {
 			respondError(w, r, BadRequest("Resident passwords cannot be edited. These can only be changed if a resident requests a password reset."))
 			return
@@ -105,6 +109,10 @@ func (h residentHandler) create() http.HandlerFunc {
 		var payload models.Resident
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 			respondError(w, r, Malformed("NewResidentReq"))
+			return
+		}
+		if !models.IsResidentID(payload.ID) {
+			respondError(w, r, InvalidResID)
 			return
 		}
 
