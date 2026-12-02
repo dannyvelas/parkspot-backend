@@ -1,23 +1,20 @@
 package api
 
 import (
-	"net/http"
-
+	"github.com/dannyvelas/parkspot-backend/app"
 	"github.com/dannyvelas/parkspot-backend/errs"
 )
 
-func BadRequest(message string) *errs.APIErr {
-	return errs.NewAPIErr(http.StatusBadRequest, message)
-}
+func BadRequest(message string) app.InvalidFields { return app.InvalidFields{Message: message} }
 
-func Malformed(payload string) *errs.APIErr {
-	return errs.NewAPIErr(http.StatusBadRequest, payload+" malformed")
+func Malformed(payload string) app.InvalidFields {
+	return app.InvalidFields{Message: payload + " malformed"}
 }
 
 var (
-	MissingIDField = errs.NewAPIErr(http.StatusBadRequest, "ID field is required but missing")
-	IDNotUUID      = errs.NewAPIErr(http.StatusBadRequest, "ID field is not a UUID")
-	InvalidResID   = errs.NewAPIErr(http.StatusBadRequest, "ResidentID must start be a 'B' or a 'T', followed by 7 numbers")
+	MissingIDField = app.InvalidFields{Message: "ID field is required but missing"}
+	IDNotUUID      = app.InvalidFields{Message: "ID field is not a UUID"}
+	InvalidResID   = app.InvalidFields{Message: "ResidentID must start be a 'B' or a 'T', followed by 7 numbers"}
 )
 
 var (
