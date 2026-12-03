@@ -1,42 +1,33 @@
 package app
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 
-	"github.com/dannyvelas/parkspot-backend/config"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/crypto/bcrypt"
-	"golang.org/x/oauth2"
-	"google.golang.org/api/gmail/v1"
-	"google.golang.org/api/option"
 )
 
 type AuthService struct {
 	jwtService      JWTService
 	adminService    AdminService
 	residentService ResidentService
-	httpConfig      config.HTTPConfig
-	oauthConfig     config.OAuthConfig
+	mailerService   MailerService
 }
 
 func NewAuthService(
 	jwtService JWTService,
 	adminService AdminService,
 	residentService ResidentService,
-	httpConfig config.HTTPConfig,
-	oauthConfig config.OAuthConfig,
+	mailerService MailerService,
 ) AuthService {
 	return AuthService{
 		jwtService:      jwtService,
 		adminService:    adminService,
 		residentService: residentService,
-		httpConfig:      httpConfig,
-		oauthConfig:     oauthConfig,
+		mailerService:   mailerService,
 	}
 }
 
@@ -119,19 +110,15 @@ func (a AuthService) SendResetPasswordEmail(ctx context.Context, id string) erro
 		return fmt.Errorf("auth_service.sendResetPasswordEmail: error querying repo: %w", err)
 	}
 
-	service, err := a.getGmailService(ctx)
+	user := loginable.AsUser()
+
+	resetToken, err := a.jwtService.NewResetPasswordToken(user.ID)
 	if err != nil {
-		return fmt.Errorf("auth_service.sendResetPasswordEmail: %w", err)
+		return fmt.Errorf("auth_service.sendResetPasswordEmail: %w: %v", ErrJWTGenerating, err)
 	}
 
-	gmailMessage, err := a.createGmailMessage(loginable.AsUser())
-	if err != nil {
+	if err := a.mailerService.SendResetPasswordEmail(ctx, user, resetToken); err != nil {
 		return fmt.Errorf("auth_service.sendResetPasswordEmail: %w", err)
-	}
-
-	_, err = service.Users.Messages.Send("me", gmailMessage).Do()
-	if err != nil {
-		return fmt.Errorf("auth_service.sendResetPasswordEmail: %w: %v", ErrSendingMail, err)
 	}
 
 	return nil
@@ -193,62 +180,6 @@ func (a AuthService) setPassword(id, newPass string) error {
 	}
 
 	return nil
-}
-
-func (a AuthService) getGmailService(ctx context.Context) (*gmail.Service, error) {
-	config := &oauth2.Config{
-		ClientID:     a.oauthConfig.ClientID,
-		ClientSecret: a.oauthConfig.ClientSecret,
-		RedirectURL:  a.oauthConfig.RedirectURL,
-		Scopes:       []string{a.oauthConfig.Scope},
-		Endpoint: oauth2.Endpoint{
-			AuthURL:  a.oauthConfig.AuthURL,
-			TokenURL: a.oauthConfig.TokenURL,
-		},
-	}
-
-	token := &oauth2.Token{
-		AccessToken:  a.oauthConfig.AccessToken,
-		RefreshToken: a.oauthConfig.RefreshToken,
-		TokenType:    a.oauthConfig.TokenType,
-		Expiry:       a.oauthConfig.Expiry,
-	}
-
-	client := config.Client(ctx, token)
-
-	service, err := gmail.NewService(ctx, option.WithHTTPClient(client))
-	if err != nil {
-		return nil, fmt.Errorf("unable to retrieve Gmail client: %w: %v", ErrGmailClient, err)
-	}
-
-	return service, nil
-}
-
-func (a AuthService) createGmailMessage(toUser models.User) (*gmail.Message, error) {
-	body := &bytes.Buffer{}
-
-	token, err := a.jwtService.NewResetPasswordToken(toUser.ID)
-	if err != nil {
-		return nil, fmt.Errorf("error generating JWT: %w: %v", ErrJWTGenerating, err)
-	}
-
-	fmt.Fprintf(body, "From: Park Spot <parkspotapplication@gmail.com>\r\n")
-	fmt.Fprintf(body, "To: %s %s <%s>\r\n", toUser.FirstName, toUser.LastName, toUser.Email)
-	fmt.Fprintf(body, "Subject: Password Reset\r\n")
-	fmt.Fprintf(body, "MIME-Version: 1.0\r\n")
-	fmt.Fprintf(body, "Content-Type: text/html\r\n")
-	fmt.Fprintf(body, `
-    <body style='text-align: center;'>
-        <h1>Password Reset</h1>
-        <p>Hi, a password reset was requested.</p>
-        <p>If you sent the request, please click the button below to reset your password.
-           Otherwise, you can ignore this email.</p>
-        <a href='%s/reset-password?token=%s'>Reset Your Password</a>
-    </body>`, a.httpConfig.FrontendURL, token)
-
-	gmailMessage := &gmail.Message{Raw: base64.URLEncoding.EncodeToString(body.Bytes())}
-
-	return gmailMessage, nil
 }
 
 func (a AuthService) getUser(id string) (models.Loginable, error) {
