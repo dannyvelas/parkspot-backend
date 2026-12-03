@@ -14,49 +14,49 @@ import (
 )
 
 type MailerService struct {
-	httpConfig  config.HTTPConfig
-	oauthConfig config.OAuthConfig
+	frontendURL string
+	gmail       *gmail.Service
 }
 
-func NewMailerService(httpConfig config.HTTPConfig, oauthConfig config.OAuthConfig) MailerService {
-	return MailerService{
-		httpConfig:  httpConfig,
-		oauthConfig: oauthConfig,
+func NewMailerService(frontendURL string, oauthConfig config.OAuthConfig) (MailerService, error) {
+	gmailService, err := newGmailService(context.Background(), oauthConfig)
+	if err != nil {
+		return MailerService{}, fmt.Errorf("mailer_service.new: %w", err)
 	}
+
+	return MailerService{
+		frontendURL: frontendURL,
+		gmail:       gmailService,
+	}, nil
 }
 
 func (m MailerService) SendResetPasswordEmail(ctx context.Context, toUser models.User, resetToken string) error {
-	service, err := m.getGmailService(ctx)
-	if err != nil {
-		return fmt.Errorf("mailer_service.sendResetPasswordEmail: %w", err)
-	}
-
 	gmailMessage := m.resetPasswordMessage(toUser, resetToken)
 
-	if _, err := service.Users.Messages.Send("me", gmailMessage).Do(); err != nil {
+	if _, err := m.gmail.Users.Messages.Send("me", gmailMessage).Context(ctx).Do(); err != nil {
 		return fmt.Errorf("mailer_service.sendResetPasswordEmail: %w: %v", ErrSendingMail, err)
 	}
 
 	return nil
 }
 
-func (m MailerService) getGmailService(ctx context.Context) (*gmail.Service, error) {
+func newGmailService(ctx context.Context, oauthConfig config.OAuthConfig) (*gmail.Service, error) {
 	config := &oauth2.Config{
-		ClientID:     m.oauthConfig.ClientID,
-		ClientSecret: m.oauthConfig.ClientSecret,
-		RedirectURL:  m.oauthConfig.RedirectURL,
-		Scopes:       []string{m.oauthConfig.Scope},
+		ClientID:     oauthConfig.ClientID,
+		ClientSecret: oauthConfig.ClientSecret,
+		RedirectURL:  oauthConfig.RedirectURL,
+		Scopes:       []string{oauthConfig.Scope},
 		Endpoint: oauth2.Endpoint{
-			AuthURL:  m.oauthConfig.AuthURL,
-			TokenURL: m.oauthConfig.TokenURL,
+			AuthURL:  oauthConfig.AuthURL,
+			TokenURL: oauthConfig.TokenURL,
 		},
 	}
 
 	token := &oauth2.Token{
-		AccessToken:  m.oauthConfig.AccessToken,
-		RefreshToken: m.oauthConfig.RefreshToken,
-		TokenType:    m.oauthConfig.TokenType,
-		Expiry:       m.oauthConfig.Expiry,
+		AccessToken:  oauthConfig.AccessToken,
+		RefreshToken: oauthConfig.RefreshToken,
+		TokenType:    oauthConfig.TokenType,
+		Expiry:       oauthConfig.Expiry,
 	}
 
 	client := config.Client(ctx, token)
@@ -84,7 +84,7 @@ func (m MailerService) resetPasswordMessage(toUser models.User, resetToken strin
         <p>If you sent the request, please click the button below to reset your password.
            Otherwise, you can ignore this email.</p>
         <a href='%s/reset-password?token=%s'>Reset Your Password</a>
-    </body>`, m.httpConfig.FrontendURL, resetToken)
+    </body>`, m.frontendURL, resetToken)
 
 	return &gmail.Message{Raw: base64.URLEncoding.EncodeToString(body.Bytes())}
 }
