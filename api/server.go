@@ -58,7 +58,7 @@ func newRouter(c config.Config, app app.App) (router *chi.Mux) {
 
 	// handlers
 	authMiddleware := newAuthMiddleware(app.JWTService)
-	authHandler := newAuthHandler(c.HTTP, app.JWTService, app.AuthService)
+	authHandler := newAuthHandler(c.HTTP, app.AuthService)
 	residentHandler := newResidentHandler(app.ResidentService)
 	visitorHandler := newVisitorHandler(app.VisitorService)
 	carHandler := newCarHandler(app.CarService)

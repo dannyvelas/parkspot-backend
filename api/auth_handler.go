@@ -13,14 +13,12 @@ import (
 
 type authHandler struct {
 	httpConfig  config.HTTPConfig
-	jwtService  app.JWTService
 	authService app.AuthService
 }
 
-func newAuthHandler(httpConfig config.HTTPConfig, jwtService app.JWTService, authService app.AuthService) authHandler {
+func newAuthHandler(httpConfig config.HTTPConfig, authService app.AuthService) authHandler {
 	return authHandler{
 		httpConfig:  httpConfig,
-		jwtService:  jwtService,
 		authService: authService,
 	}
 }
@@ -72,13 +70,7 @@ func (h authHandler) refreshTokens() http.HandlerFunc {
 			return
 		}
 
-		refreshPayload, err := h.jwtService.ParseRefresh(cookie.Value)
-		if err != nil {
-			respondError(w, r, err)
-			return
-		}
-
-		session, refreshToken, err := h.authService.RefreshTokens(refreshPayload)
+		session, refreshToken, err := h.authService.RefreshTokens(cookie.Value)
 		if err != nil {
 			log.Debug().Msgf("could not have auth service refresh tokens: %v", err)
 			respondError(w, r, err)

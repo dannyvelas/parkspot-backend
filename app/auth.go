@@ -68,7 +68,12 @@ func (a AuthService) Login(id, password string) (Session, string, error) {
 	return Session{user, accessToken}, refreshToken, nil
 }
 
-func (a AuthService) RefreshTokens(user models.User) (Session, string, error) {
+func (a AuthService) RefreshTokens(refreshTokenString string) (Session, string, error) {
+	user, err := a.jwtService.ParseRefresh(refreshTokenString)
+	if err != nil {
+		return Session{}, "", err
+	}
+
 	loginable, err := a.getUser(user.ID)
 	var notFound NotFound
 	if errors.As(err, &notFound) {
