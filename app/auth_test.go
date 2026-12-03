@@ -45,7 +45,8 @@ func (suite *authTestSuite) SetupSuite() {
 
 	// create services used in this test suite
 	suite.residentService = NewResidentService(database.ResidentRepo())
-	suite.authService = NewAuthService(suite.jwtService, adminService, suite.residentService, config.HTTPConfig{}, config.OAuthConfig{})
+	mailerService := NewMailerService(config.HTTPConfig{}, config.OAuthConfig{})
+	suite.authService = NewAuthService(suite.jwtService, adminService, suite.residentService, mailerService)
 }
 
 func (suite *authTestSuite) SetupTest() {
