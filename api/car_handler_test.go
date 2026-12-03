@@ -41,7 +41,10 @@ func (suite *carRouterSuite) SetupSuite() {
 	// save container in suite struct so we can terminate it on suite teardown
 	suite.container = container
 
-	suite.app = app.NewApp(c, database)
+	suite.app, err = app.NewApp(c, database)
+	if err != nil {
+		suite.T().Fatalf("error creating app: %v", err)
+	}
 
 	router := newRouter(c, suite.app)
 	suite.testServer = httptest.NewServer(router)

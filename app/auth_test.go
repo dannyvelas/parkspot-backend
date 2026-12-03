@@ -45,7 +45,10 @@ func (suite *authTestSuite) SetupSuite() {
 
 	// create services used in this test suite
 	suite.residentService = NewResidentService(database.ResidentRepo())
-	mailerService := NewMailerService(config.HTTPConfig{}, config.OAuthConfig{})
+	mailerService, err := NewMailerService("", config.OAuthConfig{})
+	if err != nil {
+		suite.T().Fatalf("error creating mailer service: %v", err)
+	}
 	suite.authService = NewAuthService(suite.jwtService, adminService, suite.residentService, mailerService)
 }
 

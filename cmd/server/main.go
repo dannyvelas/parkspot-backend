@@ -35,7 +35,10 @@ func main() {
 	log.Info().Msg("Connected to Database.")
 
 	// create app
-	app := app.NewApp(c, database)
+	app, err := app.NewApp(c, database)
+	if err != nil {
+		log.Fatal().Msgf("Failed to create app: %v", err)
+	}
 
 	// initialize error channel
 	errChannel := make(chan error)

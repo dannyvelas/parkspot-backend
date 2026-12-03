@@ -1,6 +1,8 @@
 package app
 
 import (
+	"fmt"
+
 	"github.com/dannyvelas/parkspot-backend/config"
 	"github.com/dannyvelas/parkspot-backend/storage"
 )
@@ -16,12 +18,15 @@ type App struct {
 	PermitService   PermitService
 }
 
-func NewApp(c config.Config, database storage.Database) App {
+func NewApp(c config.Config, database storage.Database) (App, error) {
 	// services
 	jwtService := NewJWTService(c.Token)
 	adminService := NewAdminService(database.AdminRepo())
 	residentService := NewResidentService(database.ResidentRepo())
-	mailerService := NewMailerService(c.HTTP, c.OAuth)
+	mailerService, err := NewMailerService(c.HTTP.FrontendURL, c.OAuth)
+	if err != nil {
+		return App{}, fmt.Errorf("app.NewApp: %w", err)
+	}
 	authService := NewAuthService(jwtService, adminService, residentService, mailerService)
 	visitorService := NewVisitorService(database.VisitorRepo())
 	carService := NewCarService(database.CarRepo(), database.ResidentRepo())
@@ -36,5 +41,5 @@ func NewApp(c config.Config, database storage.Database) App {
 		VisitorService:  visitorService,
 		CarService:      carService,
 		PermitService:   permitService,
-	}
+	}, nil
 }
