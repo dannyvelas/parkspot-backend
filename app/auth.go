@@ -87,17 +87,17 @@ func (a AuthService) RefreshTokens(user models.User) (Session, string, error) {
 	}
 
 	// generate tokens
-	refreshToken, err := a.jwtService.NewRefresh(user)
+	refreshToken, err := a.jwtService.NewRefresh(userFromDB)
 	if err != nil {
 		return Session{}, "", fmt.Errorf("auth_service.refreshTokens: %w: %v", ErrJWTGenerating, err)
 	}
 
-	accessToken, err := a.jwtService.NewAccess(user.ID, user.Role)
+	accessToken, err := a.jwtService.NewAccess(userFromDB.ID, userFromDB.Role)
 	if err != nil {
 		return Session{}, "", fmt.Errorf("auth_service.refreshTokens: %w: %v", ErrJWTGenerating, err)
 	}
 
-	return Session{user, accessToken}, refreshToken, nil
+	return Session{userFromDB, accessToken}, refreshToken, nil
 }
 
 func (a AuthService) SendResetPasswordEmail(ctx context.Context, id string) error {
