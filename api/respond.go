@@ -20,17 +20,22 @@ type message struct {
 
 func respondJSON(w http.ResponseWriter, r *http.Request, statusCode int, data any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(statusCode)
 
-	err := json.NewEncoder(w).Encode(data)
+	body, err := json.Marshal(data)
 	if err != nil {
 		unhandledErrorsTotal.WithLabelValues(routePattern(r), errorLabel(err)).Inc()
-		w.WriteHeader(http.StatusInternalServerError)
 		log.Error().Msgf("Error encoding response: %s", err)
 
+		w.WriteHeader(http.StatusInternalServerError)
 		if _, err := io.WriteString(w, "Internal Server Error"); err != nil {
 			log.Error().Msgf("Error sending Internal Server Error response: %q", err)
 		}
+		return
+	}
+
+	w.WriteHeader(statusCode)
+	if _, err := w.Write(body); err != nil {
+		log.Error().Msgf("Error writing response: %s", err)
 	}
 }
 
