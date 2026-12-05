@@ -7,7 +7,7 @@ import (
 
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage/psql"
-	"github.com/imdario/mergo"
+	"github.com/dannyvelas/parkspot-backend/util"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"github.com/testcontainers/testcontainers-go"
@@ -64,7 +64,7 @@ func (suite *carTestSuite) TearDownTest() {
 }
 
 func (suite *carTestSuite) TestEdit_CarDNE_Negative() {
-	carWithIDThatDNE := models.Car{ID: "9b6d89a6-0b66-4170-be8d-eba43f8bf478", LicensePlate: "NEWLP"}
+	carWithIDThatDNE := models.CarPatch{ID: "9b6d89a6-0b66-4170-be8d-eba43f8bf478", LicensePlate: util.ToPtr("NEWLP")}
 
 	_, err := suite.carService.Update(testActor, carWithIDThatDNE)
 	require.Error(suite.T(), err, "No error encountered when editing a non-existing car")
@@ -80,20 +80,30 @@ func (suite *carTestSuite) TestEdit_Car_Positive() {
 
 	// set up a table of tests
 	type test struct {
-		argument models.Car
+		argument models.CarPatch
 		expected models.Car
 	}
 	tests := map[string]test{
-		"licensePlate":              {argument: models.Car{ID: carToEdit.ID, LicensePlate: "NEWLP"}},
-		"licensePlate, color":       {argument: models.Car{ID: carToEdit.ID, LicensePlate: "NEWLP", Color: "NEWCOLOR"}},
-		"licensePlate, color, make": {argument: models.Car{ID: carToEdit.ID, LicensePlate: "NEWLP", Color: "NEWCOLOR", Make: "NEWMAKE"}},
-		"model":                     {argument: models.Car{ID: carToEdit.ID, Model: "NEWMODEL"}},
-		"licensePlateNoChange":      {argument: models.Car{ID: carToEdit.ID, LicensePlate: "lp1"}},
+		"licensePlate":               {argument: models.CarPatch{ID: carToEdit.ID, LicensePlate: util.ToPtr("NEWLP")}},
+		"licensePlate, color":        {argument: models.CarPatch{ID: carToEdit.ID, LicensePlate: util.ToPtr("NEWLP"), Color: util.ToPtr("NEWCOLOR")}},
+		"licensePlate, color, make":  {argument: models.CarPatch{ID: carToEdit.ID, LicensePlate: util.ToPtr("NEWLP"), Color: util.ToPtr("NEWCOLOR"), Make: util.ToPtr("NEWMAKE")}},
+		"model":                      {argument: models.CarPatch{ID: carToEdit.ID, Model: util.ToPtr("NEWMODEL")}},
+		"licensePlateNoChange":       {argument: models.CarPatch{ID: carToEdit.ID, LicensePlate: util.ToPtr("lp1")}},
+		"licensePlateClearedToEmpty": {argument: models.CarPatch{ID: carToEdit.ID, LicensePlate: util.ToPtr("")}},
 	}
 	for testName, test_ := range tests {
-		expected := test_.argument
-		if err := mergo.Merge(&expected, carToEdit); err != nil {
-			require.NoError(suite.T(), fmt.Errorf("error merging when preparing test: %v\n", err))
+		expected := carToEdit
+		if test_.argument.LicensePlate != nil {
+			expected.LicensePlate = *test_.argument.LicensePlate
+		}
+		if test_.argument.Color != nil {
+			expected.Color = *test_.argument.Color
+		}
+		if test_.argument.Make != nil {
+			expected.Make = *test_.argument.Make
+		}
+		if test_.argument.Model != nil {
+			expected.Model = *test_.argument.Model
 		}
 		tests[testName] = test{argument: test_.argument, expected: expected}
 	}
@@ -148,4 +158,17 @@ func (suite *carTestSuite) TestCreate_ResidentDNE_Negative() {
 	carOfNonexistentResident := models.NewCar("", "B9999999", "lp1", "color", "make", "model", 0)
 	_, err := suite.carService.Create(testActor, carOfNonexistentResident)
 	require.ErrorIs(suite.T(), err, ResidentForCarDNE{}, "expected a nonexistent residentID to error out instead of failing in the database")
+}
+
+func (suite *carTestSuite) TestCreate_ExplicitIDWithOtherCarsPresent_Positive() {
+	otherCar, err := suite.carService.Create(testActor, models.NewCar("", models.TestResident.ID, "otherlp", "color", "make", "model", 0))
+	require.NoError(suite.T(), err)
+
+	carWithExplicitID := models.NewCar("8f14e45f-ceea-467e-bd5d-69ddc8b1cf40", models.TestResident.ID, "explpid", "color", "make", "model", 0)
+	created, err := suite.carService.Create(testActor, carWithExplicitID)
+	require.NoError(suite.T(), err, "creating a car with an explicit, unused ID should succeed even when other cars already exist")
+	require.Equal(suite.T(), carWithExplicitID.ID, created.ID)
+
+	require.NoError(suite.T(), suite.carService.Delete(testActor, otherCar.ID))
+	require.NoError(suite.T(), suite.carService.Delete(testActor, created.ID))
 }

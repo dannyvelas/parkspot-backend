@@ -93,7 +93,7 @@ func (h carHandler) getOne() http.HandlerFunc {
 
 func (h carHandler) edit() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var editCarReq models.Car
+		var editCarReq models.CarPatch
 		if err := json.NewDecoder(r.Body).Decode(&editCarReq); err != nil {
 			respondError(w, r, Malformed("EditCarReq"))
 			return
@@ -121,16 +121,16 @@ func (h carHandler) edit() http.HandlerFunc {
 
 func (h carHandler) create() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var desiredCar models.Car
-		if err := json.NewDecoder(r.Body).Decode(&desiredCar); err != nil {
+		var req models.CreateCarRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			respondError(w, r, Malformed("New Car Request"))
 			return
 		}
-		if desiredCar.ID != "" && !util.IsUUIDV4(desiredCar.ID) {
+		if req.ID != "" && !util.IsUUIDV4(req.ID) {
 			respondError(w, r, IDNotUUID)
 			return
 		}
-		if desiredCar.ResidentID != "" && !models.IsResidentID(desiredCar.ResidentID) {
+		if req.ResidentID != "" && !models.IsResidentID(req.ResidentID) {
 			respondError(w, r, InvalidResID)
 			return
 		}
@@ -139,6 +139,15 @@ func (h carHandler) create() http.HandlerFunc {
 		if err != nil {
 			respondError(w, r, fmt.Errorf("car_handler.create: error getting access payload: %w", err))
 			return
+		}
+
+		desiredCar := models.Car{
+			ID:           req.ID,
+			ResidentID:   req.ResidentID,
+			LicensePlate: req.LicensePlate,
+			Color:        req.Color,
+			Make:         req.Make,
+			Model:        req.Model,
 		}
 
 		car, err := h.carService.Create(actor, desiredCar)

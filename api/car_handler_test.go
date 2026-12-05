@@ -10,6 +10,7 @@ import (
 	"github.com/dannyvelas/parkspot-backend/config"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage/psql"
+	"github.com/dannyvelas/parkspot-backend/util"
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
@@ -87,9 +88,9 @@ func (suite *carRouterSuite) TestAdmin_Edit_Positive() {
 		require.NoError(suite.T(), fmt.Errorf("error creating access token for admin: %v", err))
 	}
 
-	returnedCar, _ := authenticatedReq[models.Car, models.Car]("PUT", suite.testServer.URL+"/api/car", token, &models.Car{
+	returnedCar, _ := authenticatedReq[models.CarPatch, models.Car]("PUT", suite.testServer.URL+"/api/car", token, &models.CarPatch{
 		ID:    models.TestCar.ID,
-		Color: newColor,
+		Color: util.ToPtr(newColor),
 	})
 
 	expectedCar := models.TestCar
@@ -110,9 +111,9 @@ func (suite *carRouterSuite) TestSecurity_Edit_Negative() {
 		require.NoError(suite.T(), fmt.Errorf("error creating access token for security: %v", err))
 	}
 
-	_, err = authenticatedReq[models.Car, models.Car]("PUT", suite.testServer.URL+"/api/car", token, &models.Car{
+	_, err = authenticatedReq[models.CarPatch, models.Car]("PUT", suite.testServer.URL+"/api/car", token, &models.CarPatch{
 		ID:    models.TestCar.ID,
-		Color: newColor,
+		Color: util.ToPtr(newColor),
 	})
 	require.Error(suite.T(), err)
 
@@ -127,9 +128,9 @@ func (suite *carRouterSuite) TestResident_EditCar_Positive() {
 		require.NoError(suite.T(), fmt.Errorf("error creating access token for resident: %v", err))
 	}
 
-	returnedCar, _ := authenticatedReq[models.Car, models.Car]("PUT", suite.testServer.URL+"/api/car", token, &models.Car{
+	returnedCar, _ := authenticatedReq[models.CarPatch, models.Car]("PUT", suite.testServer.URL+"/api/car", token, &models.CarPatch{
 		ID:    models.TestCar.ID,
-		Color: newColor,
+		Color: util.ToPtr(newColor),
 	})
 
 	expectedCar := models.TestCar
@@ -152,9 +153,9 @@ func (suite *carRouterSuite) TestResident_EditOthersCar_Negative() {
 		require.NoError(suite.T(), fmt.Errorf("error creating access token for resident: %v", err))
 	}
 
-	_, err = authenticatedReq[models.Car, models.Car]("PUT", suite.testServer.URL+"/api/car", token, &models.Car{
+	_, err = authenticatedReq[models.CarPatch, models.Car]("PUT", suite.testServer.URL+"/api/car", token, &models.CarPatch{
 		ID:    models.TestCar.ID,
-		Color: newColor,
+		Color: util.ToPtr(newColor),
 	})
 	require.Error(suite.T(), err)
 
