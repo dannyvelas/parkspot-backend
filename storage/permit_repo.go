@@ -6,10 +6,10 @@ import (
 )
 
 type PermitRepo interface {
-	SelectWhere(permitFields models.Permit, selectOpts ...selectopts.SelectOpt) ([]models.Permit, error)
-	SelectCountWhere(permitFields models.Permit, selectOpts ...selectopts.SelectOpt) (int, error)
+	SelectWhere(permitFilter models.PermitFilter, selectOpts ...selectopts.SelectOpt) ([]models.Permit, error)
+	SelectCountWhere(permitFilter models.PermitFilter, selectOpts ...selectopts.SelectOpt) (int, error)
 	GetOne(id int) (models.Permit, error)
 	Create(desiredPermit models.Permit) (int, error)
 	Delete(id int) error
-	Update(permitFields models.Permit) error
+	Update(patch models.PermitPatch) error
 }

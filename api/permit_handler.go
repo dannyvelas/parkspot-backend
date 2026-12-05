@@ -70,7 +70,7 @@ func (h permitHandler) getOne() http.HandlerFunc {
 
 func (h permitHandler) create() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var newPermitReq models.Permit
+		var newPermitReq models.CreatePermitRequest
 		if err := json.NewDecoder(r.Body).Decode(&newPermitReq); err != nil {
 			respondError(w, r, Malformed("NewPermitReq"))
 			return
@@ -94,7 +94,19 @@ func (h permitHandler) create() http.HandlerFunc {
 			return
 		}
 
-		createdPermit, err := h.permitService.Create(actor, newPermitReq)
+		desiredPermit := models.Permit{
+			ResidentID:      newPermitReq.ResidentID,
+			CarID:           newPermitReq.CarID,
+			LicensePlate:    newPermitReq.LicensePlate,
+			Color:           newPermitReq.Color,
+			Make:            newPermitReq.Make,
+			Model:           newPermitReq.Model,
+			StartDate:       newPermitReq.StartDate,
+			EndDate:         newPermitReq.EndDate,
+			ExceptionReason: newPermitReq.ExceptionReason,
+		}
+
+		createdPermit, err := h.permitService.Create(actor, desiredPermit)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -129,7 +141,7 @@ func (h permitHandler) deleteOne() http.HandlerFunc {
 
 func (h permitHandler) edit() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var editPermitReq models.Permit
+		var editPermitReq models.PermitPatch
 		if err := json.NewDecoder(r.Body).Decode(&editPermitReq); err != nil {
 			respondError(w, r, Malformed("EditPermitReq"))
 			return
