@@ -1,0 +1,5 @@
+BEGIN;
+
+ALTER TABLE visitor ALTER COLUMN access_end DROP NOT NULL;
+
+COMMIT;

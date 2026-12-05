@@ -91,6 +91,11 @@ func (visitorRepo VisitorRepo) SelectCountWhere(visitorFields models.Visitor, se
 }
 
 func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (string, error) {
+	accessEnd := sql.NullInt64{}
+	if desiredVisitor.AccessEnd != nil {
+		accessEnd = sql.NullInt64{Int64: desiredVisitor.AccessEnd.Unix(), Valid: true}
+	}
+
 	sq := squirrel.StatementBuilder.PlaceholderFormat(squirrel.Dollar)
 	query, args, err := sq.
 		Insert("visitor").
@@ -100,7 +105,7 @@ func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (string, er
 			"last_name":    desiredVisitor.LastName,
 			"relationship": desiredVisitor.Relationship,
 			"access_start": desiredVisitor.AccessStart.Unix(),
-			"access_end":   desiredVisitor.AccessEnd.Unix(),
+			"access_end":   accessEnd,
 		}).
 		Suffix("RETURNING visitor.id").
 		ToSql()
@@ -164,7 +169,7 @@ func (visitorRepo VisitorRepo) StatusAsSQL(status models.Status) (squirrel.Sqliz
 	if status == models.ActiveStatus {
 		return squirrel.And{
 			squirrel.Expr("visitor.access_start <= extract(epoch from now())"),
-			squirrel.Expr("visitor.access_end >= extract(epoch from now())"),
+			squirrel.Expr("(visitor.access_end IS NULL OR visitor.access_end >= extract(epoch from now()))"),
 		}, true
 	}
 	return nil, false
