@@ -49,12 +49,12 @@ func (h visitorHandler) get(status models.Status) http.HandlerFunc {
 func (h visitorHandler) create() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			ResidentID   string    `json:"residentID"`
-			FirstName    string    `json:"firstName"`
-			LastName     string    `json:"lastName"`
-			Relationship string    `json:"relationship"`
-			AccessStart  time.Time `json:"accessStart"`
-			AccessEnd    time.Time `json:"accessEnd"`
+			ResidentID   string     `json:"residentID"`
+			FirstName    string     `json:"firstName"`
+			LastName     string     `json:"lastName"`
+			Relationship string     `json:"relationship"`
+			AccessStart  time.Time  `json:"accessStart"`
+			AccessEnd    *time.Time `json:"accessEnd"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			respondError(w, r, Malformed("New Visitor Request"))

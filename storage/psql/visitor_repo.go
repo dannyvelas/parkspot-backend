@@ -76,6 +76,11 @@ func (visitorRepo VisitorRepo) SelectCountWhere(visitorFilter models.VisitorFilt
 }
 
 func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (string, error) {
+	accessEnd := sql.NullInt64{}
+	if desiredVisitor.AccessEnd != nil {
+		accessEnd = sql.NullInt64{Int64: desiredVisitor.AccessEnd.Unix(), Valid: true}
+	}
+
 	query, args, err := stmtBuilder.
 		Insert("visitor").
 		SetMap(squirrel.Eq{
@@ -84,7 +89,7 @@ func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (string, er
 			"last_name":    desiredVisitor.LastName,
 			"relationship": desiredVisitor.Relationship,
 			"access_start": desiredVisitor.AccessStart.Unix(),
-			"access_end":   desiredVisitor.AccessEnd.Unix(),
+			"access_end":   accessEnd,
 		}).
 		Suffix("RETURNING visitor.id").
 		ToSql()
@@ -167,7 +172,7 @@ func visitorStatusAsSQL(status models.Status) (squirrel.Sqlizer, error) {
 	if status == models.ActiveStatus {
 		return squirrel.And{
 			squirrel.Expr("visitor.access_start <= extract(epoch from now())"),
-			squirrel.Expr("visitor.access_end >= extract(epoch from now())"),
+			squirrel.Expr("(visitor.access_end IS NULL OR visitor.access_end >= extract(epoch from now()))"),
 		}, nil
 	}
 	return nil, fmt.Errorf("visitor_repo.visitorStatusAsSQL: status %v: %w", status, storage.ErrUnsupportedStatus)
