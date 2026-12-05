@@ -10,8 +10,8 @@ type Visitor struct {
 	FirstName    string    `json:"firstName"`
 	LastName     string    `json:"lastName"`
 	Relationship string    `json:"relationship"`
-	AccessStart  time.Time `json:"accessStart"`
-	AccessEnd    time.Time `json:"accessEnd"`
+	AccessStart  time.Time  `json:"accessStart"`
+	AccessEnd    *time.Time `json:"accessEnd"`
 }
 
 func NewVisitor(
@@ -21,7 +21,7 @@ func NewVisitor(
 	lastName string,
 	relationship string,
 	accessStart time.Time,
-	accessEnd time.Time,
+	accessEnd *time.Time,
 ) Visitor {
 	return Visitor{
 		ID:           id,

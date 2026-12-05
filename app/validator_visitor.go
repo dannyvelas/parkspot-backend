@@ -27,18 +27,12 @@ func (v visitorValidator) run(visitor models.Visitor) error {
 	if visitor.AccessStart.IsZero() {
 		errors = append(errors, "accessStart cannot be empty")
 	}
-	if visitor.AccessEnd.IsZero() {
-		errors = append(errors, "accessEnd cannot be empty")
-	}
-	if !visitor.AccessStart.IsZero() && !visitor.AccessEnd.IsZero() {
-		if visitor.AccessStart.After(visitor.AccessEnd) {
+	if !visitor.AccessStart.IsZero() && visitor.AccessEnd != nil {
+		if visitor.AccessStart.After(*visitor.AccessEnd) {
 			errors = append(errors, "accessStart cannot be after accessEnd")
 		}
-		if visitor.AccessStart.Equal(visitor.AccessEnd) {
+		if visitor.AccessStart.Equal(*visitor.AccessEnd) {
 			errors = append(errors, "accessStart cannot be equal to accessEnd")
-		}
-		if visitor.AccessEnd.After(models.EndOfTime) {
-			errors = append(errors, "accessEnd cannot be after 9999/12/31")
 		}
 	}
 
