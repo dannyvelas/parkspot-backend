@@ -43,20 +43,36 @@ func NewPermitRepo(driver *sqlx.DB) storage.PermitRepo {
 	}
 }
 
-func (permitRepo PermitRepo) SelectWhere(permitFields models.Permit, selectOpts ...selectopts.SelectOpt) ([]models.Permit, error) {
+func permitFilterToEq(f models.PermitFilter) squirrel.Eq {
+	eq := squirrel.Eq{}
+	if f.ResidentID != nil {
+		eq["resident_id"] = *f.ResidentID
+	}
+	if f.CarID != nil {
+		eq["car_id"] = *f.CarID
+	}
+	if f.LicensePlate != nil {
+		eq["license_plate"] = *f.LicensePlate
+	}
+	if f.Color != nil {
+		eq["color"] = *f.Color
+	}
+	if f.Make != nil {
+		eq["make"] = *f.Make
+	}
+	if f.Model != nil {
+		eq["model"] = *f.Model
+	}
+	return eq
+}
+
+func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, selectOpts ...selectopts.SelectOpt) ([]models.Permit, error) {
 	selector := permitRepo.permitSelect
 	for _, opt := range selectOpts {
 		selector = opt.Dispatch(permitRepo, selector)
 	}
 
-	permitSelect := selector.Where(rmEmptyVals(squirrel.Eq{
-		"resident_id":   permitFields.ResidentID,
-		"car_id":        permitFields.CarID,
-		"license_plate": permitFields.LicensePlate,
-		"color":         permitFields.Color,
-		"make":          permitFields.Make,
-		"model":         permitFields.Model,
-	}))
+	permitSelect := selector.Where(permitFilterToEq(permitFilter))
 
 	query, args, err := permitSelect.ToSql()
 	if err != nil {
@@ -72,20 +88,13 @@ func (permitRepo PermitRepo) SelectWhere(permitFields models.Permit, selectOpts 
 	return permits.toModels(), nil
 }
 
-func (permitRepo PermitRepo) SelectCountWhere(permitFields models.Permit, selectOpts ...selectopts.SelectOpt) (int, error) {
+func (permitRepo PermitRepo) SelectCountWhere(permitFilter models.PermitFilter, selectOpts ...selectopts.SelectOpt) (int, error) {
 	selector := permitRepo.countSelect
 	for _, opt := range selectOpts {
 		selector = opt.Dispatch(permitRepo, selector)
 	}
 
-	countSelect := selector.Where(rmEmptyVals(squirrel.Eq{
-		"resident_id":   permitFields.ResidentID,
-		"car_id":        permitFields.CarID,
-		"license_plate": permitFields.LicensePlate,
-		"color":         permitFields.Color,
-		"make":          permitFields.Make,
-		"model":         permitFields.Model,
-	}))
+	countSelect := selector.Where(permitFilterToEq(permitFilter))
 
 	query, args, err := countSelect.ToSql()
 	if err != nil {
@@ -172,15 +181,23 @@ func (permitRepo PermitRepo) Delete(id int) error {
 	return nil
 }
 
-func (permitRepo PermitRepo) Update(permitFields models.Permit) error {
-	permitUpdate := stmtBuilder.Update("permit").SetMap(rmEmptyVals(squirrel.Eq{
-		"license_plate": permitFields.LicensePlate,
-		"color":         permitFields.Color,
-		"make":          permitFields.Make,
-		"model":         permitFields.Model,
-	}))
+func (permitRepo PermitRepo) Update(patch models.PermitPatch) error {
+	setMap := squirrel.Eq{}
+	if patch.LicensePlate != nil {
+		setMap["license_plate"] = *patch.LicensePlate
+	}
+	if patch.Color != nil {
+		setMap["color"] = *patch.Color
+	}
+	if patch.Make != nil {
+		setMap["make"] = *patch.Make
+	}
+	if patch.Model != nil {
+		setMap["model"] = *patch.Model
+	}
+	permitUpdate := stmtBuilder.Update("permit").SetMap(setMap)
 
-	query, args, err := permitUpdate.Where("permit.id = ?", permitFields.ID).ToSql()
+	query, args, err := permitUpdate.Where("permit.id = ?", patch.ID).ToSql()
 	if err != nil {
 		return fmt.Errorf("permit_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}

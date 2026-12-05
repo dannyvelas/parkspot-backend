@@ -41,8 +41,13 @@ func (s PermitService) GetAll(actor AccessPayload, status models.Status, limit, 
 
 	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
 
+	var residentFilter models.PermitFilter
+	if residentID != "" {
+		residentFilter.ResidentID = util.ToPtr(residentID)
+	}
+
 	allPermits, err := s.permitRepo.SelectWhere(
-		models.Permit{ResidentID: residentID},
+		residentFilter,
 		selectopts.WithStatus(status),
 		selectopts.WithLimitAndOffset(boundedLimit, offset),
 		selectopts.WithReversed(reversed),
@@ -53,7 +58,7 @@ func (s PermitService) GetAll(actor AccessPayload, status models.Status, limit, 
 	}
 
 	totalAmount, err := s.permitRepo.SelectCountWhere(
-		models.Permit{ResidentID: residentID},
+		residentFilter,
 		selectopts.WithStatus(status),
 		selectopts.WithSearch(search),
 	)
@@ -165,29 +170,29 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 	return createdPermit, nil
 }
 
-func (s PermitService) Update(actor AccessPayload, updatedFields models.Permit) (models.Permit, error) {
+func (s PermitService) Update(actor AccessPayload, patch models.PermitPatch) (models.Permit, error) {
 	if authz.ScopeFor(actor.Role, authz.Permit, authz.Update) == authz.None {
 		return models.Permit{}, Unauthorized{}
 	}
 
-	if updatedFields.LicensePlate == "" && updatedFields.Color == "" && updatedFields.Make == "" && updatedFields.Model == "" {
+	if patch.LicensePlate == nil && patch.Color == nil && patch.Make == nil && patch.Model == nil {
 		return models.Permit{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model"}
 	}
 	errs := carFormatErrors(carFields{
-		licensePlate: updatedFields.LicensePlate,
-		color:        updatedFields.Color,
-		make:         updatedFields.Make,
-		model:        updatedFields.Model,
+		licensePlate: util.Deref(patch.LicensePlate),
+		color:        util.Deref(patch.Color),
+		make:         util.Deref(patch.Make),
+		model:        util.Deref(patch.Model),
 	})
 	if len(errs) != 0 {
 		return models.Permit{}, InvalidFields{Message: strings.Join(errs, ". ")}
 	}
 
-	if err := s.permitRepo.Update(updatedFields); err != nil {
+	if err := s.permitRepo.Update(patch); err != nil {
 		return models.Permit{}, fmt.Errorf("error updating permit from permitRepo: %w", err)
 	}
 
-	permit, err := s.getOne(updatedFields.ID)
+	permit, err := s.getOne(patch.ID)
 	if err != nil {
 		return models.Permit{}, err
 	}
@@ -247,7 +252,7 @@ func (s PermitService) findCar(p models.Permit) (models.Car, error) {
 func (s PermitService) validateCar(p models.Permit, c models.Car, residentUnlimDays bool) error {
 	// error out if it has active permits during dates requested
 	carActivePermitsDuring, err := s.permitRepo.SelectWhere(
-		models.Permit{CarID: c.ID},
+		models.PermitFilter{CarID: util.ToPtr(c.ID)},
 		selectopts.WithDateIntersect(p.StartDate, p.EndDate),
 	)
 	if err != nil {
@@ -284,7 +289,7 @@ func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permi
 	}
 
 	residentActivePermitsDuring, err := s.permitRepo.SelectWhere(
-		models.Permit{ResidentID: resident.ID},
+		models.PermitFilter{ResidentID: util.ToPtr(resident.ID)},
 		selectopts.WithDateIntersect(desiredPermit.StartDate, desiredPermit.EndDate),
 	)
 	if err != nil {
