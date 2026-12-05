@@ -22,6 +22,32 @@ func NewCar(id, residentID, licensePlate, color, make, model string, amtParkingD
 	}
 }
 
+type CreateCarRequest struct {
+	ID           string `json:"id"`
+	ResidentID   string `json:"residentID"`
+	LicensePlate string `json:"licensePlate"`
+	Color        string `json:"color"`
+	Make         string `json:"make"`
+	Model        string `json:"model"`
+}
+
+type CarPatch struct {
+	ID                 string  `json:"id"`
+	LicensePlate       *string `json:"licensePlate"`
+	Color              *string `json:"color"`
+	Make               *string `json:"make"`
+	Model              *string `json:"model"`
+	AmtParkingDaysUsed *int    `json:"amtParkingDaysUsed"`
+}
+
+type CarFilter struct {
+	ResidentID   *string
+	LicensePlate *string
+	Color        *string
+	Make         *string
+	Model        *string
+}
+
 func (c Car) Equal(other Car) bool {
 	if c.ID != other.ID {
 		return false

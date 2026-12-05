@@ -8,6 +8,7 @@ import (
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
+	"github.com/dannyvelas/parkspot-backend/util"
 )
 
 type CarService struct {
@@ -36,8 +37,13 @@ func (s CarService) GetAll(actor AccessPayload, limit, page int, reversed bool, 
 
 	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
 
+	var residentFilter models.CarFilter
+	if residentID != "" {
+		residentFilter.ResidentID = util.ToPtr(residentID)
+	}
+
 	allCars, err := s.carRepo.SelectWhere(
-		models.Car{ResidentID: residentID},
+		residentFilter,
 		selectopts.WithLimitAndOffset(boundedLimit, offset),
 		selectopts.WithReversed(reversed),
 		selectopts.WithSearch(search),
@@ -47,7 +53,7 @@ func (s CarService) GetAll(actor AccessPayload, limit, page int, reversed bool, 
 	}
 
 	totalAmount, err := s.carRepo.SelectCountWhere(
-		models.Car{ResidentID: residentID},
+		residentFilter,
 		selectopts.WithSearch(search),
 	)
 	if err != nil {
@@ -107,8 +113,8 @@ func (s CarService) Delete(actor AccessPayload, id string) error {
 	return s.carRepo.Delete(id)
 }
 
-func (s CarService) Update(actor AccessPayload, updatedFields models.Car) (models.Car, error) {
-	existingCar, err := s.getOne(updatedFields.ID)
+func (s CarService) Update(actor AccessPayload, patch models.CarPatch) (models.Car, error) {
+	existingCar, err := s.getOne(patch.ID)
 	if err != nil {
 		return models.Car{}, err
 	}
@@ -117,35 +123,41 @@ func (s CarService) Update(actor AccessPayload, updatedFields models.Car) (model
 	if scope == authz.None || (scope == authz.Own && !authz.Owns(actor.ID, existingCar.ResidentID)) {
 		return models.Car{}, Unauthorized{Message: "cannot edit car of another resident"}
 	}
-	if scope == authz.Own && updatedFields.AmtParkingDaysUsed != nil {
+	if scope == authz.Own && patch.AmtParkingDaysUsed != nil {
 		return models.Car{}, Unauthorized{Message: "cannot set a car's amtParkingDaysUsed"}
 	}
 
-	if updatedFields.LicensePlate == "" && updatedFields.Color == "" && updatedFields.Make == "" && updatedFields.Model == "" && updatedFields.AmtParkingDaysUsed == nil {
+	if patch.LicensePlate == nil && patch.Color == nil && patch.Make == nil && patch.Model == nil && patch.AmtParkingDaysUsed == nil {
 		return models.Car{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model, amtParkingDaysUsed"}
 	}
-	if err := editCarValidator(updatedFields); err != nil {
+	if err := editCarValidator(models.Car{
+		LicensePlate:       util.Deref(patch.LicensePlate),
+		Color:              util.Deref(patch.Color),
+		Make:               util.Deref(patch.Make),
+		Model:              util.Deref(patch.Model),
+		AmtParkingDaysUsed: patch.AmtParkingDaysUsed,
+	}); err != nil {
 		return models.Car{}, err
 	}
 
 	// if license plate is being updated to a new one, make sure it's unique
-	if updatedFields.LicensePlate != "" {
-		if cars, err := s.carRepo.SelectWhere(models.Car{LicensePlate: updatedFields.LicensePlate}); err != nil {
+	if patch.LicensePlate != nil && *patch.LicensePlate != "" {
+		if cars, err := s.carRepo.SelectWhere(models.CarFilter{LicensePlate: patch.LicensePlate}); err != nil {
 			return models.Car{}, fmt.Errorf("car_service.update error getting car by license plate: %w", err)
-		} else if len(cars) != 0 && cars[0].ID != updatedFields.ID {
+		} else if len(cars) != 0 && cars[0].ID != patch.ID {
 			// it's possible that the car we found with the same licensePlate in the database is the car we're currently updating
 			// in this case, don't raise an error
-			return models.Car{}, AlreadyExists{Resource: "a car with this licensePlate " + updatedFields.LicensePlate}
+			return models.Car{}, AlreadyExists{Resource: "a car with this licensePlate " + *patch.LicensePlate}
 		}
 	}
 
-	if err := s.carRepo.Update(updatedFields); errors.Is(err, storage.ErrNotFound) {
+	if err := s.carRepo.Update(patch); errors.Is(err, storage.ErrNotFound) {
 		return models.Car{}, NotFound{Resource: "car"}
 	} else if err != nil {
 		return models.Car{}, fmt.Errorf("error updating car from carRepo: %w", err)
 	}
 
-	car, err := s.getOne(updatedFields.ID)
+	car, err := s.getOne(patch.ID)
 	if err != nil {
 		return models.Car{}, err
 	}
@@ -182,14 +194,15 @@ func (s CarService) create(desiredCar models.Car) (models.Car, error) {
 		return models.Car{}, ResidentForCarDNE{}
 	}
 	if desiredCar.ID != "" {
-		if cars, err := s.carRepo.SelectWhere(models.Car{ID: desiredCar.ID}); err != nil {
-			return models.Car{}, fmt.Errorf("carService.Create: error getting car by id: %w", err)
-		} else if len(cars) != 0 {
+		var notFound NotFound
+		if _, err := s.getOne(desiredCar.ID); err == nil {
 			return models.Car{}, AlreadyExists{Resource: "a car with this ID: " + desiredCar.ID}
+		} else if !errors.As(err, &notFound) {
+			return models.Car{}, fmt.Errorf("carService.Create: error checking for existing car by id: %w", err)
 		}
 	}
 
-	if cars, err := s.carRepo.SelectWhere(models.Car{LicensePlate: desiredCar.LicensePlate}); err != nil {
+	if cars, err := s.carRepo.SelectWhere(models.CarFilter{LicensePlate: util.ToPtr(desiredCar.LicensePlate)}); err != nil {
 		return models.Car{}, fmt.Errorf("carService.createCar error getting car by licensePlate: %w", err)
 	} else if len(cars) != 0 {
 		return models.Car{}, AlreadyExists{Resource: "a car with this licensePlate " + desiredCar.LicensePlate}
