@@ -4,6 +4,7 @@ set -euo pipefail
 : "${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD must be set}"
 : "${VULTR_OBJECT_STORAGE_ACCESS_KEY:?VULTR_OBJECT_STORAGE_ACCESS_KEY must be set}"
 : "${VULTR_OBJECT_STORAGE_SECRET_KEY:?VULTR_OBJECT_STORAGE_SECRET_KEY must be set}"
+: "${HEALTHCHECKS_PING_URL:?HEALTHCHECKS_PING_URL must be set}"
 
 POSTGRES_HOST=parkspot-backend-postgres
 S3_ENDPOINT=https://atl2.vultrobjects.com
@@ -31,3 +32,5 @@ pg_dump --format=custom -h "$POSTGRES_HOST" -U parkspot_app -d parkspot > "$DUMP
 
 OBJECT_KEY="parkspot-$(date -u +%Y%m%dT%H%M%SZ).dump"
 aws --endpoint-url "$S3_ENDPOINT" s3 cp "$DUMP_FILE" "s3://$S3_BUCKET/$OBJECT_KEY"
+
+curl -fsS -m 10 --retry 5 -o /dev/null "$HEALTHCHECKS_PING_URL"
