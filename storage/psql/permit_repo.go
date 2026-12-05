@@ -43,29 +43,6 @@ func NewPermitRepo(driver *sqlx.DB) storage.PermitRepo {
 	}
 }
 
-func permitFilterToEq(f models.PermitFilter) squirrel.Eq {
-	eq := squirrel.Eq{}
-	if f.ResidentID != nil {
-		eq["resident_id"] = *f.ResidentID
-	}
-	if f.CarID != nil {
-		eq["car_id"] = *f.CarID
-	}
-	if f.LicensePlate != nil {
-		eq["license_plate"] = *f.LicensePlate
-	}
-	if f.Color != nil {
-		eq["color"] = *f.Color
-	}
-	if f.Make != nil {
-		eq["make"] = *f.Make
-	}
-	if f.Model != nil {
-		eq["model"] = *f.Model
-	}
-	return eq
-}
-
 func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, selectOpts ...selectopts.SelectOpt) ([]models.Permit, error) {
 	selector := permitRepo.permitSelect
 	for _, opt := range selectOpts {
@@ -234,4 +211,27 @@ func (permitRepo PermitRepo) StatusAsSQL(status models.Status) (squirrel.Sqlizer
 
 	whereSQL, ok := statusToSQL[status]
 	return whereSQL, ok
+}
+
+func permitFilterToEq(f models.PermitFilter) squirrel.Eq {
+	eq := squirrel.Eq{}
+	if f.ResidentID != nil {
+		eq["resident_id"] = *f.ResidentID
+	}
+	if f.CarID != nil {
+		eq["car_id"] = *f.CarID
+	}
+	if f.LicensePlate != nil {
+		eq["license_plate"] = *f.LicensePlate
+	}
+	if f.Color != nil {
+		eq["color"] = *f.Color
+	}
+	if f.Make != nil {
+		eq["make"] = *f.Make
+	}
+	if f.Model != nil {
+		eq["model"] = *f.Model
+	}
+	return eq
 }
