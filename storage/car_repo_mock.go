@@ -30,22 +30,21 @@ func (carRepoMock *CarRepoMock) GetOneByLicensePlate(licensePlate string) (model
 	return carRepoMock.cars[i], nil
 }
 
-func (carRepoMock *CarRepoMock) SelectWhere(carFields models.Car) ([]models.Car, error) {
+func (carRepoMock *CarRepoMock) SelectWhere(carFilter models.CarFilter) ([]models.Car, error) {
 	var carsFound []models.Car
 	for _, car := range carRepoMock.cars {
-		if (carFields.ID == "" || carFields.ID == car.ID) &&
-			(carFields.ResidentID == "" || carFields.ResidentID == car.ResidentID) &&
-			(carFields.LicensePlate == "" || carFields.LicensePlate == car.LicensePlate) &&
-			(carFields.Color == "" || carFields.Color == car.Color) &&
-			(carFields.Make == "" || carFields.Make == car.Make) &&
-			(carFields.Model == "" || carFields.Model == car.Model) {
+		if (carFilter.ResidentID == nil || *carFilter.ResidentID == car.ResidentID) &&
+			(carFilter.LicensePlate == nil || *carFilter.LicensePlate == car.LicensePlate) &&
+			(carFilter.Color == nil || *carFilter.Color == car.Color) &&
+			(carFilter.Make == nil || *carFilter.Make == car.Make) &&
+			(carFilter.Model == nil || *carFilter.Model == car.Model) {
 			carsFound = append(carsFound, car)
 		}
 	}
 	return carsFound, nil
 }
 
-func (carRepoMock *CarRepoMock) SelectCountWhere(carFields models.Car) (int, error) {
+func (carRepoMock *CarRepoMock) SelectCountWhere(carFilter models.CarFilter) (int, error) {
 	return len(carRepoMock.cars), nil
 }
 
@@ -69,26 +68,26 @@ func (carRepoMock *CarRepoMock) AddToAmtParkingDaysUsed(id string, days int) err
 	return nil
 }
 
-func (carRepoMock *CarRepoMock) Update(carFields models.Car) error {
-	i := util.Find(carRepoMock.cars, func(car models.Car) bool { return car.ID == carFields.ID })
+func (carRepoMock *CarRepoMock) Update(patch models.CarPatch) error {
+	i := util.Find(carRepoMock.cars, func(car models.Car) bool { return car.ID == patch.ID })
 	if i < 0 {
 		return NewNotFound("car")
 	}
 	car := &carRepoMock.cars[i]
-	if carFields.LicensePlate != "" {
-		car.LicensePlate = carFields.LicensePlate
+	if patch.LicensePlate != nil {
+		car.LicensePlate = *patch.LicensePlate
 	}
-	if carFields.Color != "" {
-		car.Color = carFields.Color
+	if patch.Color != nil {
+		car.Color = *patch.Color
 	}
-	if carFields.Make != "" {
-		car.Make = carFields.Make
+	if patch.Make != nil {
+		car.Make = *patch.Make
 	}
-	if carFields.Model != "" {
-		car.Model = carFields.Model
+	if patch.Model != nil {
+		car.Model = *patch.Model
 	}
-	if carFields.AmtParkingDaysUsed != nil {
-		*car.AmtParkingDaysUsed = *carFields.AmtParkingDaysUsed
+	if patch.AmtParkingDaysUsed != nil {
+		*car.AmtParkingDaysUsed = *patch.AmtParkingDaysUsed
 	}
 	return nil
 }
