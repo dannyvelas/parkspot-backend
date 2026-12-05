@@ -86,6 +86,7 @@ accessories:
         - POSTGRES_APP_PASSWORD
         - VULTR_OBJECT_STORAGE_ACCESS_KEY
         - VULTR_OBJECT_STORAGE_SECRET_KEY
+        - HEALTHCHECKS_PING_URL
   prometheus:
     image: prom/prometheus
     host: 45.77.73.20
