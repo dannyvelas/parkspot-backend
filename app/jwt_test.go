@@ -29,6 +29,18 @@ func TestNewResetPasswordToken_RoundTrip(t *testing.T) {
 	require.Equal(t, "B1234567", id)
 }
 
+func TestNewRefresh_RoundTrip(t *testing.T) {
+	jwtService := newTestJWTService()
+
+	token, err := jwtService.NewRefresh("B1234567", 3)
+	require.NoError(t, err)
+
+	payload, err := jwtService.ParseRefresh(token)
+	require.NoError(t, err)
+	require.Equal(t, "B1234567", payload.ID)
+	require.Equal(t, 3, payload.TokenVersion)
+}
+
 func TestParseResetPasswordToken_Garbage_Negative(t *testing.T) {
 	jwtService := newTestJWTService()
 

@@ -40,8 +40,13 @@ type AccessPayload struct {
 }
 
 type refreshClaims struct {
-	User models.User `json:"user"`
+	Payload RefreshPayload `json:"payload"`
 	jwt.RegisteredClaims
+}
+
+type RefreshPayload struct {
+	ID           string `json:"id"`
+	TokenVersion int    `json:"tokenVersion"`
 }
 
 type resetPasswordClaims struct {
@@ -60,9 +65,9 @@ func (jwtService JWTService) NewAccess(id string, role models.Role) (string, err
 	return token.SignedString(jwtService.accessSecret)
 }
 
-func (jwtService JWTService) NewRefresh(user models.User) (string, error) {
+func (jwtService JWTService) NewRefresh(id string, tokenVersion int) (string, error) {
 	claims := refreshClaims{
-		user,
+		RefreshPayload{id, tokenVersion},
 		jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().AddDate(0, 0, 7))}, // 7 days
 	}
 
@@ -124,7 +129,7 @@ func (jwtService JWTService) ParseResetPasswordToken(tokenString string) (string
 	}
 }
 
-func (jwtService JWTService) ParseRefresh(tokenString string) (models.User, error) {
+func (jwtService JWTService) ParseRefresh(tokenString string) (RefreshPayload, error) {
 	token, err := jwt.ParseWithClaims(tokenString, &refreshClaims{}, func(token *jwt.Token) (any, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("jwt: Not using SigningMethodHMAC")
@@ -133,14 +138,14 @@ func (jwtService JWTService) ParseRefresh(tokenString string) (models.User, erro
 		return jwtService.refreshSecret, nil
 	})
 	if err != nil {
-		return models.User{}, Unauthorized{}
+		return RefreshPayload{}, Unauthorized{}
 	}
 
 	if claims, ok := token.Claims.(*refreshClaims); !ok {
-		return models.User{}, ErrCastingJWTClaims
+		return RefreshPayload{}, ErrCastingJWTClaims
 	} else if !token.Valid {
-		return models.User{}, ErrInvalidToken
+		return RefreshPayload{}, ErrInvalidToken
 	} else {
-		return claims.User, nil
+		return claims.Payload, nil
 	}
 }
