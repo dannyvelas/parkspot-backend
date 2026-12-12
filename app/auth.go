@@ -55,7 +55,7 @@ func (a AuthService) Login(id, password string) (Session, string, error) {
 	user := loginable.AsUser()
 
 	// generate tokens
-	refreshToken, err := a.jwtService.NewRefresh(user)
+	refreshToken, err := a.jwtService.NewRefresh(user.ID, user.TokenVersion)
 	if err != nil {
 		return Session{}, "", fmt.Errorf("auth_service.login: %w: %v", ErrJWTGenerating, err)
 	}
@@ -69,12 +69,12 @@ func (a AuthService) Login(id, password string) (Session, string, error) {
 }
 
 func (a AuthService) RefreshTokens(refreshTokenString string) (Session, string, error) {
-	user, err := a.jwtService.ParseRefresh(refreshTokenString)
+	refreshPayload, err := a.jwtService.ParseRefresh(refreshTokenString)
 	if err != nil {
 		return Session{}, "", err
 	}
 
-	loginable, err := a.getUser(user.ID)
+	loginable, err := a.getUser(refreshPayload.ID)
 	var notFound NotFound
 	if errors.As(err, &notFound) {
 		return Session{}, "", Unauthorized{}
@@ -83,16 +83,16 @@ func (a AuthService) RefreshTokens(refreshTokenString string) (Session, string, 
 	}
 
 	userFromDB := loginable.AsUser()
-	if userFromDB.TokenVersion != user.TokenVersion {
+	if userFromDB.TokenVersion != refreshPayload.TokenVersion {
 		log.Debug().
 			Int("dbTokenVersion", userFromDB.TokenVersion).
-			Int("tokenVersion", user.TokenVersion).
+			Int("tokenVersion", refreshPayload.TokenVersion).
 			Msgf("token version not same")
 		return Session{}, "", Unauthorized{}
 	}
 
 	// generate tokens
-	refreshToken, err := a.jwtService.NewRefresh(userFromDB)
+	refreshToken, err := a.jwtService.NewRefresh(userFromDB.ID, userFromDB.TokenVersion)
 	if err != nil {
 		return Session{}, "", fmt.Errorf("auth_service.refreshTokens: %w: %v", ErrJWTGenerating, err)
 	}

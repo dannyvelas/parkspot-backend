@@ -170,7 +170,7 @@ func (suite *authRouterSuite) TestRefreshTokens_Positive() {
 	}
 
 	expectedUser := models.TestResident.AsUser()
-	refreshToken, err := suite.app.JWTService.NewRefresh(expectedUser)
+	refreshToken, err := suite.app.JWTService.NewRefresh(expectedUser.ID, expectedUser.TokenVersion)
 	if err != nil {
 		suite.NoError(fmt.Errorf("error creating refresh token: %s", err))
 		return
@@ -319,6 +319,31 @@ func (suite *authRouterSuite) TestChangePassword_RevokesOldRefreshTokens() {
 	defer func() { _ = refreshResponse.Body.Close() }()
 	suite.Equal(http.StatusUnauthorized, refreshResponse.StatusCode,
 		"a refresh token issued before the password change should be rejected afterward")
+
+	secondLoginRequestBody := fmt.Appendf(nil, `{"id":"%s","password":"newPassMNO"}`, resident.ID)
+	secondLoginRequest, err := http.NewRequest("POST", suite.testServer.URL+"/api/login", bytes.NewBuffer(secondLoginRequestBody))
+	suite.Require().NoError(err)
+
+	secondLoginResponse, err := http.DefaultClient.Do(secondLoginRequest)
+	suite.Require().NoError(err)
+	defer func() { _ = secondLoginResponse.Body.Close() }()
+	suite.Require().Equal(http.StatusOK, secondLoginResponse.StatusCode)
+
+	newCookieIndex := util.Find(secondLoginResponse.Cookies(), func(cookie *http.Cookie) bool {
+		return cookie.Name == config.RefreshCookieKey
+	})
+	suite.Require().NotEqual(-1, newCookieIndex, "expected a refresh token cookie from the second login")
+	newRefreshCookie := secondLoginResponse.Cookies()[newCookieIndex]
+
+	secondRefreshRequest, err := http.NewRequest("POST", suite.testServer.URL+"/api/refresh-tokens", bytes.NewBuffer([]byte{}))
+	suite.Require().NoError(err)
+	secondRefreshRequest.AddCookie(newRefreshCookie)
+
+	secondRefreshResponse, err := http.DefaultClient.Do(secondRefreshRequest)
+	suite.Require().NoError(err)
+	defer func() { _ = secondRefreshResponse.Body.Close() }()
+	suite.Equal(http.StatusOK, secondRefreshResponse.StatusCode,
+		"a refresh token issued after the password change should be accepted")
 }
 
 func (suite *authRouterSuite) TestChangePassword_WrongOldPassword_Negative() {
