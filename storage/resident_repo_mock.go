@@ -22,21 +22,21 @@ func (residentRepoMock *ResidentRepoMock) GetOne(id string) (models.Resident, er
 	return residentRepoMock.residents[i], nil
 }
 
-func (residentRepoMock *ResidentRepoMock) SelectWhere(residentFields models.Resident, selectOpts ...selectopts.SelectOpt) ([]models.Resident, error) {
+func (residentRepoMock *ResidentRepoMock) SelectWhere(residentFilter models.ResidentFilter, selectOpts ...selectopts.SelectOpt) ([]models.Resident, error) {
 	var residentsFound []models.Resident
 	for _, resident := range residentRepoMock.residents {
-		if (residentFields.ID == "" || residentFields.ID == resident.ID) &&
-			(residentFields.FirstName == "" || residentFields.FirstName == resident.FirstName) &&
-			(residentFields.LastName == "" || residentFields.LastName == resident.LastName) &&
-			(residentFields.Phone == "" || residentFields.Phone == resident.Phone) &&
-			(residentFields.Email == "" || residentFields.Email == resident.Email) {
+		if (residentFilter.ID == nil || *residentFilter.ID == resident.ID) &&
+			(residentFilter.FirstName == nil || *residentFilter.FirstName == resident.FirstName) &&
+			(residentFilter.LastName == nil || *residentFilter.LastName == resident.LastName) &&
+			(residentFilter.Phone == nil || *residentFilter.Phone == resident.Phone) &&
+			(residentFilter.Email == nil || *residentFilter.Email == resident.Email) {
 			residentsFound = append(residentsFound, resident)
 		}
 	}
 	return residentsFound, nil
 }
 
-func (residentRepoMock *ResidentRepoMock) SelectCountWhere(residentFields models.Resident, selectOpts ...selectopts.SelectOpt) (int, error) {
+func (residentRepoMock *ResidentRepoMock) SelectCountWhere(residentFilter models.ResidentFilter, selectOpts ...selectopts.SelectOpt) (int, error) {
 	return len(residentRepoMock.residents), nil
 }
 
@@ -95,35 +95,32 @@ func (residentRepoMock *ResidentRepoMock) Delete(id string) error {
 	return nil
 }
 
-func (residentRepoMock *ResidentRepoMock) Update(residentFields models.Resident) error {
-	i := util.Find(residentRepoMock.residents, func(resident models.Resident) bool { return resident.ID == residentFields.ID })
+func (residentRepoMock *ResidentRepoMock) Update(patch models.ResidentPatch) error {
+	i := util.Find(residentRepoMock.residents, func(resident models.Resident) bool { return resident.ID == patch.ID })
 	if i < 0 {
 		return NewNotFound("resident")
 	}
 	resident := &residentRepoMock.residents[i]
-	if residentFields.FirstName != "" {
-		resident.FirstName = residentFields.FirstName
+	if patch.FirstName != nil {
+		resident.FirstName = *patch.FirstName
 	}
-	if residentFields.LastName != "" {
-		resident.LastName = residentFields.LastName
+	if patch.LastName != nil {
+		resident.LastName = *patch.LastName
 	}
-	if residentFields.Phone != "" {
-		resident.Phone = residentFields.Phone
+	if patch.Phone != nil {
+		resident.Phone = *patch.Phone
 	}
-	if residentFields.Email != "" {
-		resident.Email = residentFields.Email
+	if patch.Email != nil {
+		resident.Email = *patch.Email
 	}
-	if residentFields.Password != "" {
-		resident.Password = residentFields.Password
+	if patch.Password != nil {
+		resident.Password = *patch.Password
 	}
-	if residentFields.UnlimDays != nil {
-		resident.UnlimDays = residentFields.UnlimDays
+	if patch.UnlimDays != nil {
+		resident.UnlimDays = patch.UnlimDays
 	}
-	if residentFields.AmtParkingDaysUsed != nil {
-		resident.AmtParkingDaysUsed = residentFields.AmtParkingDaysUsed
-	}
-	if residentFields.TokenVersion != nil {
-		resident.TokenVersion = residentFields.TokenVersion
+	if patch.AmtParkingDaysUsed != nil {
+		resident.AmtParkingDaysUsed = patch.AmtParkingDaysUsed
 	}
 	return nil
 }

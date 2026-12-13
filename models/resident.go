@@ -40,6 +40,35 @@ func NewResident(
 	}
 }
 
+type CreateResidentRequest struct {
+	ID        string `json:"id"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Phone     string `json:"phone"`
+	Email     string `json:"email"`
+	Password  string `json:"password"`
+	UnlimDays *bool  `json:"unlimDays"`
+}
+
+type ResidentPatch struct {
+	ID                 string  `json:"id"`
+	FirstName          *string `json:"firstName"`
+	LastName           *string `json:"lastName"`
+	Phone              *string `json:"phone"`
+	Email              *string `json:"email"`
+	Password           *string `json:"-"`
+	UnlimDays          *bool   `json:"unlimDays"`
+	AmtParkingDaysUsed *int    `json:"amtParkingDaysUsed"`
+}
+
+type ResidentFilter struct {
+	ID        *string
+	FirstName *string
+	LastName  *string
+	Phone     *string
+	Email     *string
+}
+
 func (m Resident) GetPassword() string {
 	return m.Password
 }
