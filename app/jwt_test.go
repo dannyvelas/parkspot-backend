@@ -41,6 +41,36 @@ func TestNewRefresh_RoundTrip(t *testing.T) {
 	require.Equal(t, 3, payload.TokenVersion)
 }
 
+func TestParseRefresh_EmptyID_Negative(t *testing.T) {
+	jwtService := newTestJWTService()
+
+	token, err := jwtService.NewRefresh("", 0)
+	require.NoError(t, err)
+
+	_, err = jwtService.ParseRefresh(token)
+	require.ErrorIs(t, err, ErrEmptyRefreshPayload)
+}
+
+func TestParseAccess_EmptyPayload_Negative(t *testing.T) {
+	jwtService := newTestJWTService()
+
+	token, err := jwtService.NewAccess("", "")
+	require.NoError(t, err)
+
+	_, err = jwtService.ParseAccess(token)
+	require.ErrorIs(t, err, ErrEmptyAccessPayload)
+}
+
+func TestParseResetPasswordToken_EmptyID_Negative(t *testing.T) {
+	jwtService := newTestJWTService()
+
+	token, err := jwtService.NewResetPasswordToken("")
+	require.NoError(t, err)
+
+	_, err = jwtService.ParseResetPasswordToken(token)
+	require.ErrorIs(t, err, ErrEmptyResetPasswordID)
+}
+
 func TestParseResetPasswordToken_Garbage_Negative(t *testing.T) {
 	jwtService := newTestJWTService()
 

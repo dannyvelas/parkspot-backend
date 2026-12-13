@@ -11,8 +11,11 @@ import (
 )
 
 var (
-	ErrCastingJWTClaims = errs.NewSentinel("ErrCastingJWTClaims", "jwt: Failed to cast JWT to JWTClaims struct")
-	ErrInvalidToken     = errs.NewSentinel("ErrInvalidToken", "jwt: Invalid Token")
+	ErrCastingJWTClaims     = errs.NewSentinel("ErrCastingJWTClaims", "jwt: Failed to cast JWT to JWTClaims struct")
+	ErrInvalidToken         = errs.NewSentinel("ErrInvalidToken", "jwt: Invalid Token")
+	ErrEmptyAccessPayload   = errs.NewSentinel("ErrEmptyAccessPayload", "jwt: access payload decoded empty")
+	ErrEmptyRefreshPayload  = errs.NewSentinel("ErrEmptyRefreshPayload", "jwt: refresh payload decoded empty")
+	ErrEmptyResetPasswordID = errs.NewSentinel("ErrEmptyResetPasswordID", "jwt: reset password id decoded empty")
 )
 
 type JWTService struct {
@@ -92,6 +95,8 @@ func (jwtService JWTService) ParseAccess(tokenString string) (AccessPayload, err
 		return AccessPayload{}, ErrCastingJWTClaims
 	} else if !token.Valid {
 		return AccessPayload{}, ErrInvalidToken
+	} else if claims.Payload.ID == "" || claims.Payload.Role == "" {
+		return AccessPayload{}, ErrEmptyAccessPayload
 	} else {
 		return claims.Payload, nil
 	}
@@ -124,6 +129,8 @@ func (jwtService JWTService) ParseResetPasswordToken(tokenString string) (string
 		return "", ErrCastingJWTClaims
 	} else if !token.Valid {
 		return "", ErrInvalidToken
+	} else if claims.ID == "" {
+		return "", ErrEmptyResetPasswordID
 	} else {
 		return claims.ID, nil
 	}
@@ -145,6 +152,8 @@ func (jwtService JWTService) ParseRefresh(tokenString string) (RefreshPayload, e
 		return RefreshPayload{}, ErrCastingJWTClaims
 	} else if !token.Valid {
 		return RefreshPayload{}, ErrInvalidToken
+	} else if claims.Payload.ID == "" {
+		return RefreshPayload{}, ErrEmptyRefreshPayload
 	} else {
 		return claims.Payload, nil
 	}
