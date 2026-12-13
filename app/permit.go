@@ -271,7 +271,7 @@ func (s PermitService) validateCar(p models.Permit, c models.Car, residentUnlimD
 }
 
 func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permitLength int) (models.Resident, error) {
-	residents, err := s.residentRepo.SelectWhere(models.Resident{ID: desiredPermit.ResidentID})
+	residents, err := s.residentRepo.SelectWhere(models.ResidentFilter{ID: util.ToPtr(desiredPermit.ResidentID)})
 	if err != nil {
 		return models.Resident{}, fmt.Errorf("error getting one from resident repo: %w", err)
 	} else if len(residents) == 0 {

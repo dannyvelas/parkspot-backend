@@ -7,7 +7,6 @@ import (
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/util"
-	"github.com/imdario/mergo"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 )
@@ -70,20 +69,29 @@ func (suite *residentTestSuite) TestEdit_Resident_Positive() {
 
 	// set up a table of tests
 	type test struct {
-		argument models.Resident
+		argument models.ResidentPatch
 		expected models.Resident
 	}
 	tests := map[string]test{
-		"firstName":                  {argument: models.Resident{ID: residentToEdit.ID, FirstName: "NEWFIRST"}},
-		"firstName, lastName":        {argument: models.Resident{ID: residentToEdit.ID, FirstName: "NEWFIRST", LastName: "NEWLAST"}},
-		"firstName, lastName, phone": {argument: models.Resident{ID: residentToEdit.ID, FirstName: "NEWFIRST", LastName: "NEWLAST", Phone: "06181999"}},
-		"unlimDays":                  {argument: models.Resident{ID: residentToEdit.ID, UnlimDays: util.ToPtr(true)}},
-		"amtParkingDaysUsed":         {argument: models.Resident{ID: residentToEdit.ID, AmtParkingDaysUsed: util.ToPtr(42)}},
+		"firstName":                  {argument: models.ResidentPatch{ID: residentToEdit.ID, FirstName: util.ToPtr("NEWFIRST")}},
+		"firstName, lastName":        {argument: models.ResidentPatch{ID: residentToEdit.ID, FirstName: util.ToPtr("NEWFIRST"), LastName: util.ToPtr("NEWLAST")}},
+		"firstName, lastName, phone": {argument: models.ResidentPatch{ID: residentToEdit.ID, FirstName: util.ToPtr("NEWFIRST"), LastName: util.ToPtr("NEWLAST"), Phone: util.ToPtr("06181999")}},
+		"unlimDays":                  {argument: models.ResidentPatch{ID: residentToEdit.ID, UnlimDays: util.ToPtr(true)}},
+		"amtParkingDaysUsed":         {argument: models.ResidentPatch{ID: residentToEdit.ID, AmtParkingDaysUsed: util.ToPtr(42)}},
 	}
 	for testName, test_ := range tests {
-		expected := test_.argument
-		if err := mergo.Merge(&expected, residentToEdit); err != nil {
-			require.NoError(suite.T(), fmt.Errorf("error merging when preparing test: %v\n", err))
+		expected := residentToEdit
+		if test_.argument.FirstName != nil {
+			expected.FirstName = *test_.argument.FirstName
+		}
+		if test_.argument.LastName != nil {
+			expected.LastName = *test_.argument.LastName
+		}
+		if test_.argument.Phone != nil {
+			expected.Phone = *test_.argument.Phone
+		}
+		if test_.argument.Email != nil {
+			expected.Email = *test_.argument.Email
 		}
 		tests[testName] = test{argument: test_.argument, expected: expected}
 	}
@@ -119,7 +127,7 @@ func (suite *residentTestSuite) TestEdit_Resident_Positive() {
 }
 
 func (suite *residentTestSuite) TestEdit_ResidentDNE_Negative() {
-	residentThatDNE := models.Resident{ID: "B0000000", FirstName: "NEWFIRST"}
+	residentThatDNE := models.ResidentPatch{ID: "B0000000", FirstName: util.ToPtr("NEWFIRST")}
 
 	_, err := suite.residentService.Update(testActor, residentThatDNE)
 	require.NotNil(suite.T(), err, "no error encountered when editing a non-existing resident")

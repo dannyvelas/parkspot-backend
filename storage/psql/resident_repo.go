@@ -56,19 +56,13 @@ func (residentRepo ResidentRepo) GetOne(id string) (models.Resident, error) {
 	return resident.toModels(), nil
 }
 
-func (residentRepo ResidentRepo) SelectWhere(residentFields models.Resident, selectOpts ...selectopts.SelectOpt) ([]models.Resident, error) {
+func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilter, selectOpts ...selectopts.SelectOpt) ([]models.Resident, error) {
 	selector := residentRepo.residentSelect
 	for _, opt := range selectOpts {
 		selector = opt.Dispatch(residentRepo, selector)
 	}
 
-	residentSelect := selector.Where(rmEmptyVals(squirrel.Eq{
-		"id":         residentFields.ID,
-		"first_name": residentFields.FirstName,
-		"last_name":  residentFields.LastName,
-		"phone":      residentFields.Phone,
-		"email":      residentFields.Email,
-	})).OrderBy("first_name ASC")
+	residentSelect := selector.Where(residentFilterToEq(residentFilter)).OrderBy("first_name ASC")
 
 	query, args, err := residentSelect.ToSql()
 	if err != nil {
@@ -84,19 +78,13 @@ func (residentRepo ResidentRepo) SelectWhere(residentFields models.Resident, sel
 	return residents.toModels(), nil
 }
 
-func (residentRepo ResidentRepo) SelectCountWhere(residentFields models.Resident, selectOpts ...selectopts.SelectOpt) (int, error) {
+func (residentRepo ResidentRepo) SelectCountWhere(residentFilter models.ResidentFilter, selectOpts ...selectopts.SelectOpt) (int, error) {
 	selector := residentRepo.countSelect
 	for _, opt := range selectOpts {
 		selector = opt.Dispatch(residentRepo, selector)
 	}
 
-	countSelect := selector.Where(rmEmptyVals(squirrel.Eq{
-		"id":         residentFields.ID,
-		"first_name": residentFields.FirstName,
-		"last_name":  residentFields.LastName,
-		"phone":      residentFields.Phone,
-		"email":      residentFields.Email,
-	}))
+	countSelect := selector.Where(residentFilterToEq(residentFilter))
 
 	query, args, err := countSelect.ToSql()
 	if err != nil {
@@ -185,25 +173,32 @@ func (residentRepo ResidentRepo) Delete(residentID string) error {
 	return nil
 }
 
-func (residentRepo ResidentRepo) Update(residentFields models.Resident) error {
-	residentUpdate := stmtBuilder.Update("resident").SetMap(rmEmptyVals(squirrel.Eq{
-		"first_name": residentFields.FirstName,
-		"last_name":  residentFields.LastName,
-		"phone":      residentFields.Phone,
-		"email":      residentFields.Email,
-		"password":   residentFields.Password,
-	}))
-	if residentFields.UnlimDays != nil {
-		residentUpdate = residentUpdate.Set("unlim_days", *residentFields.UnlimDays)
+func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) error {
+	setMap := squirrel.Eq{}
+	if patch.FirstName != nil {
+		setMap["first_name"] = *patch.FirstName
 	}
-	if residentFields.AmtParkingDaysUsed != nil {
-		residentUpdate = residentUpdate.Set("amt_parking_days_used", *residentFields.AmtParkingDaysUsed)
+	if patch.LastName != nil {
+		setMap["last_name"] = *patch.LastName
 	}
-	if residentFields.TokenVersion != nil {
-		residentUpdate = residentUpdate.Set("token_version", *residentFields.TokenVersion)
+	if patch.Phone != nil {
+		setMap["phone"] = *patch.Phone
+	}
+	if patch.Email != nil {
+		setMap["email"] = *patch.Email
+	}
+	if patch.Password != nil {
+		setMap["password"] = *patch.Password
+	}
+	residentUpdate := stmtBuilder.Update("resident").SetMap(setMap)
+	if patch.UnlimDays != nil {
+		residentUpdate = residentUpdate.Set("unlim_days", *patch.UnlimDays)
+	}
+	if patch.AmtParkingDaysUsed != nil {
+		residentUpdate = residentUpdate.Set("amt_parking_days_used", *patch.AmtParkingDaysUsed)
 	}
 
-	query, args, err := residentUpdate.Where("resident.id = ?", residentFields.ID).ToSql()
+	query, args, err := residentUpdate.Where("resident.id = ?", patch.ID).ToSql()
 	if err != nil {
 		return fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -223,4 +218,24 @@ func (residentRepo ResidentRepo) SearchAsSQL(query string) squirrel.Sqlizer {
 		squirrel.Expr("LOWER(resident.first_name) = ?", lcQuery),
 		squirrel.Expr("LOWER(resident.last_name) = ?", lcQuery),
 	}
+}
+
+func residentFilterToEq(f models.ResidentFilter) squirrel.Eq {
+	eq := squirrel.Eq{}
+	if f.ID != nil {
+		eq["id"] = *f.ID
+	}
+	if f.FirstName != nil {
+		eq["first_name"] = *f.FirstName
+	}
+	if f.LastName != nil {
+		eq["last_name"] = *f.LastName
+	}
+	if f.Phone != nil {
+		eq["phone"] = *f.Phone
+	}
+	if f.Email != nil {
+		eq["email"] = *f.Email
+	}
+	return eq
 }

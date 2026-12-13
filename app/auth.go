@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/dannyvelas/parkspot-backend/models"
+	"github.com/dannyvelas/parkspot-backend/util"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -164,7 +165,7 @@ func (a AuthService) setPassword(id, newPass string) error {
 
 	var err error
 	if models.IsResidentID(id) {
-		_, err = a.residentService.update(models.Resident{ID: id, Password: newPass})
+		_, err = a.residentService.update(models.ResidentPatch{ID: id, Password: util.ToPtr(newPass)})
 	} else {
 		_, err = a.adminService.Update(models.Admin{ID: id, Password: newPass})
 	}

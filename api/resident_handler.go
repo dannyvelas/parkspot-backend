@@ -71,7 +71,7 @@ func (h residentHandler) getOne() http.HandlerFunc {
 
 func (h residentHandler) edit() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var editResidentReq models.Resident
+		var editResidentReq models.ResidentPatch
 		if err := json.NewDecoder(r.Body).Decode(&editResidentReq); err != nil {
 			respondError(w, r, Malformed("EditResidentReq"))
 			return
@@ -83,10 +83,6 @@ func (h residentHandler) edit() http.HandlerFunc {
 		}
 		if !models.IsResidentID(editResidentReq.ID) {
 			respondError(w, r, InvalidResID)
-			return
-		}
-		if editResidentReq.Password != "" {
-			respondError(w, r, BadRequest("Resident passwords cannot be edited. These can only be changed if a resident requests a password reset."))
 			return
 		}
 
@@ -131,12 +127,12 @@ func (h residentHandler) deleteOne() http.HandlerFunc {
 
 func (h residentHandler) create() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var payload models.Resident
-		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		var req models.CreateResidentRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			respondError(w, r, Malformed("NewResidentReq"))
 			return
 		}
-		if !models.IsResidentID(payload.ID) {
+		if !models.IsResidentID(req.ID) {
 			respondError(w, r, InvalidResID)
 			return
 		}
@@ -145,6 +141,16 @@ func (h residentHandler) create() http.HandlerFunc {
 		if err != nil {
 			respondError(w, r, fmt.Errorf("resident_handler.create: error getting access payload: %w", err))
 			return
+		}
+
+		payload := models.Resident{
+			ID:        req.ID,
+			FirstName: req.FirstName,
+			LastName:  req.LastName,
+			Phone:     req.Phone,
+			Email:     req.Email,
+			Password:  req.Password,
+			UnlimDays: req.UnlimDays,
 		}
 
 		createdRes, err := h.residentService.Create(actor, payload)
