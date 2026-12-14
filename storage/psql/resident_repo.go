@@ -56,11 +56,7 @@ func (residentRepo ResidentRepo) GetOne(id string) (models.Resident, error) {
 }
 
 func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilter, page storage.Page) ([]models.Resident, error) {
-	selector := applyResidentFilter(residentRepo.residentSelect, residentFilter).OrderBy("first_name ASC")
-	if page.Limit > 0 {
-		selector = selector.Limit(uint64(page.Limit))
-	}
-	selector = selector.Offset(uint64(page.Offset))
+	selector := applyPage(applyResidentFilter(residentRepo.residentSelect, residentFilter), page, "first_name ASC")
 
 	query, args, err := selector.ToSql()
 	if err != nil {
