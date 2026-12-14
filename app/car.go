@@ -175,7 +175,7 @@ func (s CarService) create(desiredCar models.Car) (models.Car, error) {
 	if err := createCarValidator(desiredCar); err != nil {
 		return models.Car{}, err
 	}
-	if residents, err := s.residentRepo.SelectWhere(models.ResidentFilter{ID: util.ToPtr(desiredCar.ResidentID)}); err != nil {
+	if residents, err := s.residentRepo.SelectWhere(models.ResidentFilter{ID: util.ToPtr(desiredCar.ResidentID)}, storage.Page{}); err != nil {
 		return models.Car{}, fmt.Errorf("carService.Create: error getting resident by id: %w", err)
 	} else if len(residents) == 0 {
 		return models.Car{}, ResidentForCarDNE{}

@@ -67,6 +67,7 @@ type ResidentFilter struct {
 	LastName  *string
 	Phone     *string
 	Email     *string
+	Search    string
 }
 
 func (m Resident) GetPassword() string {
