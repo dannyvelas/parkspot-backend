@@ -23,6 +23,7 @@ type authTestSuite struct {
 	jwtService      JWTService
 	authService     AuthService
 	residentService ResidentService // kept here so we can tear down between tests
+	adminService    AdminService    // kept here so we can tear down between tests
 }
 
 func TestAuthService(t *testing.T) {
@@ -41,7 +42,7 @@ func (suite *authTestSuite) SetupSuite() {
 
 	// create services that are needed to create services used in this suite
 	suite.jwtService = NewJWTService(config.TokenConfig{AccessSecret: "accessSecret", RefreshSecret: "refreshSecret", ResetSecret: "resetSecret"})
-	adminService := NewAdminService(database.AdminRepo())
+	suite.adminService = NewAdminService(database.AdminRepo())
 
 	// create services used in this test suite
 	suite.residentService = NewResidentService(database.ResidentRepo())
@@ -49,13 +50,18 @@ func (suite *authTestSuite) SetupSuite() {
 	if err != nil {
 		suite.T().Fatalf("error creating mailer service: %v", err)
 	}
-	suite.authService = NewAuthService(suite.jwtService, adminService, suite.residentService, mailerService)
+	suite.authService = NewAuthService(suite.jwtService, suite.adminService, suite.residentService, mailerService)
 }
 
 func (suite *authTestSuite) SetupTest() {
 	// create resident
 	if _, err := suite.residentService.Create(testActor, models.TestResident); err != nil {
 		suite.T().Fatalf("failed to create resident: %v", err)
+	}
+
+	// create admin
+	if _, err := suite.adminService.Create(models.TestAdmin); err != nil {
+		suite.T().Fatalf("failed to create admin: %v", err)
 	}
 }
 
@@ -67,7 +73,7 @@ func (suite *authTestSuite) TearDownSuite() {
 }
 
 func (suite *authTestSuite) TearDownTest() {
-	if err := suite.database.ResetTables("resident"); err != nil {
+	if err := suite.database.ResetTables("resident", "admin"); err != nil {
 		suite.T().Fatalf("encountered error resetting auth repo in-between tests: %v", err)
 	}
 }
@@ -85,6 +91,25 @@ func (suite *authTestSuite) Test_setPassword() {
 
 	if err := bcrypt.CompareHashAndPassword(
 		[]byte(resident.Password),
+		[]byte(desiredPassword),
+	); err != nil {
+		require.NoError(suite.T(), fmt.Errorf("expected passwords to be the same but they werent: %v", err))
+	}
+}
+
+func (suite *authTestSuite) Test_setPassword_Admin() {
+	const desiredPassword = "newPass"
+	if err := suite.authService.setPassword(models.TestAdmin.ID, desiredPassword); err != nil {
+		require.NoError(suite.T(), fmt.Errorf("error resetting password: %v", err))
+	}
+
+	admin, err := suite.adminService.GetOne(models.TestAdmin.ID)
+	if err != nil {
+		require.NoError(suite.T(), fmt.Errorf("error getting admin from database: %v", err))
+	}
+
+	if err := bcrypt.CompareHashAndPassword(
+		[]byte(admin.Password),
 		[]byte(desiredPassword),
 	); err != nil {
 		require.NoError(suite.T(), fmt.Errorf("expected passwords to be the same but they werent: %v", err))

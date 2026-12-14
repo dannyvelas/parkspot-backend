@@ -6,6 +6,7 @@ import (
 
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
+	"github.com/dannyvelas/parkspot-backend/util"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -30,22 +31,22 @@ func (s AdminService) GetOne(id string) (models.Admin, error) {
 	return admin, nil
 }
 
-func (s AdminService) Update(desiredAdmin models.Admin) (models.Admin, error) {
+func (s AdminService) Update(patch models.AdminPatch) (models.Admin, error) {
 	// if a password is being changed, make sure it is hashed before setting it in db
-	if desiredAdmin.Password != "" {
-		hashBytes, err := bcrypt.GenerateFromPassword([]byte(desiredAdmin.Password), bcrypt.DefaultCost)
+	if patch.Password != nil {
+		hashBytes, err := bcrypt.GenerateFromPassword([]byte(*patch.Password), bcrypt.DefaultCost)
 		if err != nil {
 			return models.Admin{}, fmt.Errorf("adminService.Update: error generating hash for password: %v", err)
 		}
-		desiredAdmin.Password = string(hashBytes)
+		patch.Password = util.ToPtr(string(hashBytes))
 	}
 
-	err := s.adminRepo.Update(desiredAdmin)
+	err := s.adminRepo.Update(patch)
 	if err != nil {
 		return models.Admin{}, fmt.Errorf("adminService.Update: Error updating admin: %w", err)
 	}
 
-	admin, err := s.GetOne(desiredAdmin.ID)
+	admin, err := s.GetOne(patch.ID)
 	if err != nil {
 		return models.Admin{}, err
 	}
