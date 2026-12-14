@@ -11,12 +11,12 @@ type Admin struct {
 }
 
 type AdminPatch struct {
-	ID           string
-	FirstName    *string
-	LastName     *string
-	Email        *string
-	Password     *string
-	IsPrivileged *bool
+	ID           string  `json:"id"`
+	FirstName    *string `json:"firstName"`
+	LastName     *string `json:"lastName"`
+	Email        *string `json:"email"`
+	Password     *string `json:"-"`
+	IsPrivileged *bool   `json:"isPrivileged"`
 }
 
 func NewAdmin(id, firstName, lastName, email, password string, isPrivileged bool, tokenVersion int) Admin {
