@@ -122,7 +122,14 @@ func (h carHandler) edit() http.HandlerFunc {
 
 func (h carHandler) create() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req models.CreateCarRequest
+		var req struct {
+			ID           string `json:"id"`
+			ResidentID   string `json:"residentID"`
+			LicensePlate string `json:"licensePlate"`
+			Color        string `json:"color"`
+			Make         string `json:"make"`
+			Model        string `json:"model"`
+		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			respondError(w, r, Malformed("New Car Request"))
 			return

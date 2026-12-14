@@ -49,18 +49,6 @@ func NewPermit(
 	}
 }
 
-type CreatePermitRequest struct {
-	ResidentID      string    `json:"residentID"`
-	CarID           string    `json:"carID"`
-	LicensePlate    string    `json:"licensePlate"`
-	Color           string    `json:"color"`
-	Make            string    `json:"make"`
-	Model           string    `json:"model"`
-	StartDate       time.Time `json:"startDate"`
-	EndDate         time.Time `json:"endDate"`
-	ExceptionReason string    `json:"exceptionReason,omitempty"`
-}
-
 type PermitPatch struct {
 	ID           int     `json:"id"`
 	LicensePlate *string `json:"licensePlate"`

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/dannyvelas/parkspot-backend/app"
 	"github.com/dannyvelas/parkspot-backend/models"
@@ -71,7 +72,17 @@ func (h permitHandler) getOne() http.HandlerFunc {
 
 func (h permitHandler) create() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var newPermitReq models.CreatePermitRequest
+		var newPermitReq struct {
+			ResidentID      string    `json:"residentID"`
+			CarID           string    `json:"carID"`
+			LicensePlate    string    `json:"licensePlate"`
+			Color           string    `json:"color"`
+			Make            string    `json:"make"`
+			Model           string    `json:"model"`
+			StartDate       time.Time `json:"startDate"`
+			EndDate         time.Time `json:"endDate"`
+			ExceptionReason string    `json:"exceptionReason,omitempty"`
+		}
 		if err := json.NewDecoder(r.Body).Decode(&newPermitReq); err != nil {
 			respondError(w, r, Malformed("NewPermitReq"))
 			return
