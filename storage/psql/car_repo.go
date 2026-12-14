@@ -77,8 +77,7 @@ func (carRepo CarRepo) SelectWhere(carFilter models.CarFilter, selectOpts ...sel
 		selector = opt.Dispatch(carRepo, selector)
 	}
 
-	carSelect := selector.Where(carFilterToEq(carFilter))
-	query, args, err := carSelect.ToSql()
+	query, args, err := selector.Where(carFilterToEq(carFilter)).ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("car_repo.SelectWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -98,8 +97,7 @@ func (carRepo CarRepo) SelectCountWhere(carFilter models.CarFilter, selectOpts .
 		selector = opt.Dispatch(carRepo, selector)
 	}
 
-	countSelect := selector.Where(carFilterToEq(carFilter))
-	query, args, err := countSelect.ToSql()
+	query, args, err := selector.Where(carFilterToEq(carFilter)).ToSql()
 	if err != nil {
 		return 0, fmt.Errorf("car_repo.SelectCount: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -166,6 +164,7 @@ func (carRepo CarRepo) Update(patch models.CarPatch) error {
 	if patch.Model != nil {
 		setMap["model"] = *patch.Model
 	}
+
 	carUpdate := stmtBuilder.Update("car").SetMap(setMap)
 	if patch.AmtParkingDaysUsed != nil {
 		carUpdate = carUpdate.Set("amt_parking_days_used", *patch.AmtParkingDaysUsed)

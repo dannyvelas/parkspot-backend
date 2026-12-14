@@ -62,9 +62,7 @@ func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilte
 		selector = opt.Dispatch(residentRepo, selector)
 	}
 
-	residentSelect := selector.Where(residentFilterToEq(residentFilter)).OrderBy("first_name ASC")
-
-	query, args, err := residentSelect.ToSql()
+	query, args, err := selector.Where(residentFilterToEq(residentFilter)).OrderBy("first_name ASC").ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("resident_repo.SelectWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -84,9 +82,7 @@ func (residentRepo ResidentRepo) SelectCountWhere(residentFilter models.Resident
 		selector = opt.Dispatch(residentRepo, selector)
 	}
 
-	countSelect := selector.Where(residentFilterToEq(residentFilter))
-
-	query, args, err := countSelect.ToSql()
+	query, args, err := selector.Where(residentFilterToEq(residentFilter)).ToSql()
 	if err != nil {
 		return 0, fmt.Errorf("resident_repo.SelectCountWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -132,8 +128,7 @@ func (residentRepo ResidentRepo) Create(resident models.Resident) error {
 		unlimDays = *resident.UnlimDays
 	}
 
-	sq := squirrel.StatementBuilder.PlaceholderFormat(squirrel.Dollar)
-	query, args, err := sq.
+	query, args, err := stmtBuilder.
 		Insert("resident").
 		SetMap(squirrel.Eq{
 			"id":         resident.ID,
@@ -190,6 +185,7 @@ func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) error {
 	if patch.Password != nil {
 		setMap["password"] = *patch.Password
 	}
+
 	residentUpdate := stmtBuilder.Update("resident").SetMap(setMap)
 	if patch.UnlimDays != nil {
 		residentUpdate = residentUpdate.Set("unlim_days", *patch.UnlimDays)
