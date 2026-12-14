@@ -9,7 +9,6 @@ import (
 	"github.com/Masterminds/squirrel"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
-	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -43,13 +42,18 @@ func NewPermitRepo(driver *sqlx.DB) storage.PermitRepo {
 	}
 }
 
-func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, selectOpts ...selectopts.SelectOpt) ([]models.Permit, error) {
-	selector := permitRepo.permitSelect
-	for _, opt := range selectOpts {
-		selector = opt.Dispatch(permitRepo, selector)
+func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, page storage.Page) ([]models.Permit, error) {
+	selector, err := applyPermitExtras(permitRepo.permitSelect.Where(permitFilterToEq(permitFilter)), permitFilter)
+	if err != nil {
+		return nil, fmt.Errorf("permit_repo.SelectWhere: %w", err)
 	}
+	selector = selector.OrderBy(orderByID(page.Reversed))
+	if page.Limit > 0 {
+		selector = selector.Limit(uint64(page.Limit))
+	}
+	selector = selector.Offset(uint64(page.Offset))
 
-	query, args, err := selector.Where(permitFilterToEq(permitFilter)).ToSql()
+	query, args, err := selector.ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("permit_repo.SelectWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -63,21 +67,21 @@ func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, selec
 	return permits.toModels(), nil
 }
 
-func (permitRepo PermitRepo) SelectCountWhere(permitFilter models.PermitFilter, selectOpts ...selectopts.SelectOpt) (int, error) {
-	selector := permitRepo.countSelect
-	for _, opt := range selectOpts {
-		selector = opt.Dispatch(permitRepo, selector)
+func (permitRepo PermitRepo) SelectCountWhere(permitFilter models.PermitFilter) (int, error) {
+	selector, err := applyPermitExtras(permitRepo.countSelect.Where(permitFilterToEq(permitFilter)), permitFilter)
+	if err != nil {
+		return 0, fmt.Errorf("permit_repo.SelectCountWhere: %w", err)
 	}
 
-	query, args, err := selector.Where(permitFilterToEq(permitFilter)).ToSql()
+	query, args, err := selector.ToSql()
 	if err != nil {
-		return 0, fmt.Errorf("permit_repo.GetCount: %w: %v", storage.ErrDBBuildingQuery, err)
+		return 0, fmt.Errorf("permit_repo.SelectCountWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
 	var totalAmount int
 	err = permitRepo.driver.Get(&totalAmount, query, args...)
 	if err != nil {
-		return 0, fmt.Errorf("permit_repo.GetCount: %w: %v", storage.ErrDBQuery, err)
+		return 0, fmt.Errorf("permit_repo.SelectCountWhere: %w: %v", storage.ErrDBQuery, err)
 	}
 
 	return totalAmount, nil
@@ -183,7 +187,29 @@ func (permitRepo PermitRepo) Update(patch models.PermitPatch) error {
 	return nil
 }
 
-func (permitRepo PermitRepo) SearchAsSQL(query string) squirrel.Sqlizer {
+func applyPermitExtras(selector squirrel.SelectBuilder, f models.PermitFilter) (squirrel.SelectBuilder, error) {
+	if f.Search != "" {
+		selector = selector.Where(permitSearchAsSQL(f.Search))
+	}
+
+	statusSQL, err := permitStatusAsSQL(f.Status)
+	if err != nil {
+		return selector, err
+	}
+	if statusSQL != nil {
+		selector = selector.Where(statusSQL)
+	}
+
+	if f.ActiveDuring != nil {
+		selector = selector.
+			Where("permit.start_ts <= ?", f.ActiveDuring.End.Unix()).
+			Where("permit.end_ts >= ?", f.ActiveDuring.Start.Unix())
+	}
+
+	return selector, nil
+}
+
+func permitSearchAsSQL(query string) squirrel.Sqlizer {
 	lcQuery := strings.ToLower(query)
 	return squirrel.Or{
 		squirrel.Expr("LOWER(CAST(permit.id AS TEXT)) = ?", lcQuery),
@@ -195,7 +221,11 @@ func (permitRepo PermitRepo) SearchAsSQL(query string) squirrel.Sqlizer {
 	}
 }
 
-func (permitRepo PermitRepo) StatusAsSQL(status models.Status) (squirrel.Sqlizer, bool) {
+func permitStatusAsSQL(status models.Status) (squirrel.Sqlizer, error) {
+	if status == models.AnyStatus {
+		return nil, nil
+	}
+
 	statusToSQL := map[models.Status]squirrel.Sqlizer{
 		models.ActiveStatus: squirrel.And{
 			squirrel.Expr("permit.start_ts <= extract(epoch from now())"),
@@ -206,7 +236,10 @@ func (permitRepo PermitRepo) StatusAsSQL(status models.Status) (squirrel.Sqlizer
 	}
 
 	whereSQL, ok := statusToSQL[status]
-	return whereSQL, ok
+	if !ok {
+		return nil, fmt.Errorf("permit_repo: unsupported status %v", status)
+	}
+	return whereSQL, nil
 }
 
 func permitFilterToEq(f models.PermitFilter) squirrel.Eq {

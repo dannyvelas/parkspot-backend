@@ -76,6 +76,9 @@ type PermitFilter struct {
 	Color        *string
 	Make         *string
 	Model        *string
+	Status       Status
+	Search       string
+	ActiveDuring *DateRange
 }
 
 func (p Permit) Equal(other Permit) bool {
