@@ -28,6 +28,8 @@ type VisitorFilter struct {
 	ResidentID *string
 	FirstName  *string
 	LastName   *string
+	Status     Status
+	Search     string
 }
 
 func NewVisitor(
