@@ -69,7 +69,7 @@ func (carRepo CarRepo) GetOneByLicensePlate(licensePlate string) (models.Car, er
 }
 
 func (carRepo CarRepo) SelectWhere(carFilter models.CarFilter, page storage.Page) ([]models.Car, error) {
-	selector := applyCarExtras(carRepo.carSelect.Where(carFilterToEq(carFilter)), carFilter).
+	selector := applyCarFilter(carRepo.carSelect, carFilter).
 		OrderBy(orderByID(page.Reversed))
 	if page.Limit > 0 {
 		selector = selector.Limit(uint64(page.Limit))
@@ -90,7 +90,7 @@ func (carRepo CarRepo) SelectWhere(carFilter models.CarFilter, page storage.Page
 }
 
 func (carRepo CarRepo) SelectCountWhere(carFilter models.CarFilter) (int, error) {
-	selector := applyCarExtras(carRepo.countSelect.Where(carFilterToEq(carFilter)), carFilter)
+	selector := applyCarFilter(carRepo.countSelect, carFilter)
 
 	query, args, err := selector.ToSql()
 	if err != nil {
@@ -105,7 +105,9 @@ func (carRepo CarRepo) SelectCountWhere(carFilter models.CarFilter) (int, error)
 	return totalAmount, nil
 }
 
-func applyCarExtras(selector squirrel.SelectBuilder, f models.CarFilter) squirrel.SelectBuilder {
+func applyCarFilter(selector squirrel.SelectBuilder, f models.CarFilter) squirrel.SelectBuilder {
+	selector = selector.Where(carFilterToEq(f))
+
 	if f.Search != "" {
 		selector = selector.Where(carSearchAsSQL(f.Search))
 	}

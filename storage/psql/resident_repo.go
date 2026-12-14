@@ -56,7 +56,7 @@ func (residentRepo ResidentRepo) GetOne(id string) (models.Resident, error) {
 }
 
 func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilter, page storage.Page) ([]models.Resident, error) {
-	selector := applyResidentExtras(residentRepo.residentSelect.Where(residentFilterToEq(residentFilter)), residentFilter).
+	selector := applyResidentFilter(residentRepo.residentSelect, residentFilter).
 		OrderBy("first_name ASC")
 	if page.Limit > 0 {
 		selector = selector.Limit(uint64(page.Limit))
@@ -78,7 +78,7 @@ func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilte
 }
 
 func (residentRepo ResidentRepo) SelectCountWhere(residentFilter models.ResidentFilter) (int, error) {
-	selector := applyResidentExtras(residentRepo.countSelect.Where(residentFilterToEq(residentFilter)), residentFilter)
+	selector := applyResidentFilter(residentRepo.countSelect, residentFilter)
 
 	query, args, err := selector.ToSql()
 	if err != nil {
@@ -94,7 +94,9 @@ func (residentRepo ResidentRepo) SelectCountWhere(residentFilter models.Resident
 	return totalAmount, nil
 }
 
-func applyResidentExtras(selector squirrel.SelectBuilder, f models.ResidentFilter) squirrel.SelectBuilder {
+func applyResidentFilter(selector squirrel.SelectBuilder, f models.ResidentFilter) squirrel.SelectBuilder {
+	selector = selector.Where(residentFilterToEq(f))
+
 	if f.Search != "" {
 		selector = selector.Where(residentSearchAsSQL(f.Search))
 	}
