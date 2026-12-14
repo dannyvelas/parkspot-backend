@@ -22,7 +22,7 @@ func NewCarService(carRepo storage.CarRepo, residentRepo storage.ResidentRepo) C
 	}
 }
 
-func (s CarService) GetAll(actor AccessPayload, filter models.CarFilter, limit, page int, reversed bool) (models.ListWithMetadata[models.Car], error) {
+func (s CarService) GetAll(actor AccessPayload, filter models.CarFilter, pagination Pagination) (models.ListWithMetadata[models.Car], error) {
 	switch authz.ScopeFor(actor.Role, authz.Car, authz.Read) {
 	case authz.None:
 		return models.ListWithMetadata[models.Car]{}, Unauthorized{}
@@ -34,8 +34,8 @@ func (s CarService) GetAll(actor AccessPayload, filter models.CarFilter, limit, 
 		}
 	}
 
-	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
-	pg := storage.Page{Limit: boundedLimit, Offset: offset, Reversed: reversed}
+	boundedLimit, offset := getBoundedLimitAndOffset(pagination.Limit, pagination.Page)
+	pg := storage.Page{Limit: boundedLimit, Offset: offset, Reversed: pagination.Reversed}
 
 	allCars, err := s.carRepo.SelectWhere(filter, pg)
 	if err != nil {

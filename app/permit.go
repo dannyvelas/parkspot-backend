@@ -26,7 +26,7 @@ func NewPermitService(permitRepo storage.PermitRepo, residentRepo storage.Reside
 	}
 }
 
-func (s PermitService) GetAll(actor AccessPayload, filter models.PermitFilter, limit, page int, reversed bool) (models.ListWithMetadata[models.Permit], error) {
+func (s PermitService) GetAll(actor AccessPayload, filter models.PermitFilter, pagination Pagination) (models.ListWithMetadata[models.Permit], error) {
 	switch authz.ScopeFor(actor.Role, authz.Permit, authz.Read) {
 	case authz.None:
 		return models.ListWithMetadata[models.Permit]{}, Unauthorized{}
@@ -38,8 +38,8 @@ func (s PermitService) GetAll(actor AccessPayload, filter models.PermitFilter, l
 		}
 	}
 
-	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
-	pg := storage.Page{Limit: boundedLimit, Offset: offset, Reversed: reversed}
+	boundedLimit, offset := getBoundedLimitAndOffset(pagination.Limit, pagination.Page)
+	pg := storage.Page{Limit: boundedLimit, Offset: offset, Reversed: pagination.Reversed}
 
 	allPermits, err := s.permitRepo.SelectWhere(filter, pg)
 	if err != nil {

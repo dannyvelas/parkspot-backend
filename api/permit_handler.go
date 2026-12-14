@@ -36,7 +36,8 @@ func (h permitHandler) get(status models.Status) http.HandlerFunc {
 		}
 
 		filter := models.PermitFilter{Status: status, Search: search}
-		permitsWithMetadata, err := h.permitService.GetAll(actor, filter, limit, page, reversed)
+		pagination := app.Pagination{Limit: limit, Page: page, Reversed: reversed}
+		permitsWithMetadata, err := h.permitService.GetAll(actor, filter, pagination)
 		if err != nil {
 			respondError(w, r, err)
 			return

@@ -21,12 +21,12 @@ func NewResidentService(residentRepo storage.ResidentRepo) ResidentService {
 	}
 }
 
-func (s ResidentService) GetAll(actor AccessPayload, filter models.ResidentFilter, limit, page int) (models.ListWithMetadata[models.Resident], error) {
+func (s ResidentService) GetAll(actor AccessPayload, filter models.ResidentFilter, pagination Pagination) (models.ListWithMetadata[models.Resident], error) {
 	if authz.ScopeFor(actor.Role, authz.Resident, authz.Read) == authz.None {
 		return models.ListWithMetadata[models.Resident]{}, Unauthorized{}
 	}
 
-	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
+	boundedLimit, offset := getBoundedLimitAndOffset(pagination.Limit, pagination.Page)
 	pg := storage.Page{Limit: boundedLimit, Offset: offset}
 
 	allResidents, err := s.residentRepo.SelectWhere(filter, pg)
