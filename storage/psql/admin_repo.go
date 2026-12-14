@@ -78,8 +78,7 @@ func (adminRepo AdminRepo) IncrementTokenVersion(id string) error {
 }
 
 func (adminRepo AdminRepo) Create(desiredAdmin models.Admin) error {
-	sq := squirrel.StatementBuilder.PlaceholderFormat(squirrel.Dollar)
-	query, args, err := sq.
+	query, args, err := stmtBuilder.
 		Insert("admin").
 		SetMap(squirrel.Eq{
 			"id":            desiredAdmin.ID,
