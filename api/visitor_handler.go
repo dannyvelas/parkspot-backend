@@ -35,7 +35,8 @@ func (h visitorHandler) get(status models.Status) http.HandlerFunc {
 		}
 
 		filter := models.VisitorFilter{Status: status, Search: search}
-		visitorsWithMetadata, err := h.visitorService.Get(actor, filter, limit, page)
+		pagination := app.Pagination{Limit: limit, Page: page}
+		visitorsWithMetadata, err := h.visitorService.Get(actor, filter, pagination)
 		if err != nil {
 			respondError(w, r, err)
 			return

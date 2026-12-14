@@ -293,7 +293,7 @@ func (suite *permitTestSuite) TestGetActivePermitsOfResident_Postive() {
 		require.NoError(suite.T(), fmt.Errorf("error creating permit before test: %v", err))
 	}
 
-	permits, err := suite.permitService.GetAll(testActor, models.PermitFilter{Status: models.ActiveStatus, ResidentID: util.ToPtr(models.TestResident.ID)}, config.MaxLimit, 0, true)
+	permits, err := suite.permitService.GetAll(testActor, models.PermitFilter{Status: models.ActiveStatus, ResidentID: util.ToPtr(models.TestResident.ID)}, Pagination{Limit: config.MaxLimit, Reversed: true})
 	require.NoError(suite.T(), err)
 	require.NotEmpty(suite.T(), permits.Records, "length of permits should not be zero")
 
@@ -311,7 +311,7 @@ func (suite *permitTestSuite) TestGetMaxExceptions_Positive() {
 		require.NoError(suite.T(), fmt.Errorf("error creating permit before test: %v", err))
 	}
 
-	permits, err := suite.permitService.GetAll(testActor, models.PermitFilter{Status: models.ExceptionStatus, ResidentID: util.ToPtr(models.TestResident.ID)}, config.MaxLimit, 0, true)
+	permits, err := suite.permitService.GetAll(testActor, models.PermitFilter{Status: models.ExceptionStatus, ResidentID: util.ToPtr(models.TestResident.ID)}, Pagination{Limit: config.MaxLimit, Reversed: true})
 	require.NoError(suite.T(), err)
 	require.NotEmpty(suite.T(), permits.Records, "length of permits should not be zero")
 
@@ -334,7 +334,7 @@ func (suite *permitTestSuite) TestGetMaxExpired_Positive() {
 		require.NoError(suite.T(), fmt.Errorf("error creating permit before test: %v", err))
 	}
 
-	permits, err := suite.permitService.GetAll(testActor, models.PermitFilter{Status: models.ExpiredStatus, ResidentID: util.ToPtr(models.TestResident.ID)}, config.MaxLimit, 0, true)
+	permits, err := suite.permitService.GetAll(testActor, models.PermitFilter{Status: models.ExpiredStatus, ResidentID: util.ToPtr(models.TestResident.ID)}, Pagination{Limit: config.MaxLimit, Reversed: true})
 	require.NoError(suite.T(), err)
 	require.NotEmpty(suite.T(), permits.Records, "length of permits should not be zero")
 

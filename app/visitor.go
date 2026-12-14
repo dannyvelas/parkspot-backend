@@ -20,7 +20,7 @@ func NewVisitorService(visitorRepo storage.VisitorRepo) VisitorService {
 	}
 }
 
-func (s VisitorService) Get(actor AccessPayload, filter models.VisitorFilter, limit, page int) (models.ListWithMetadata[models.Visitor], error) {
+func (s VisitorService) Get(actor AccessPayload, filter models.VisitorFilter, pagination Pagination) (models.ListWithMetadata[models.Visitor], error) {
 	switch authz.ScopeFor(actor.Role, authz.Visitor, authz.Read) {
 	case authz.None:
 		return models.ListWithMetadata[models.Visitor]{}, Unauthorized{}
@@ -32,7 +32,7 @@ func (s VisitorService) Get(actor AccessPayload, filter models.VisitorFilter, li
 		}
 	}
 
-	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
+	boundedLimit, offset := getBoundedLimitAndOffset(pagination.Limit, pagination.Page)
 	pg := storage.Page{Limit: boundedLimit, Offset: offset}
 
 	allVisitors, err := s.visitorRepo.SelectWhere(filter, pg)
