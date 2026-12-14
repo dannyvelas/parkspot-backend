@@ -43,7 +43,7 @@ func NewPermitRepo(driver *sqlx.DB) storage.PermitRepo {
 }
 
 func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, page storage.Page) ([]models.Permit, error) {
-	selector, err := applyPermitExtras(permitRepo.permitSelect.Where(permitFilterToEq(permitFilter)), permitFilter)
+	selector, err := applyPermitFilter(permitRepo.permitSelect, permitFilter)
 	if err != nil {
 		return nil, fmt.Errorf("permit_repo.SelectWhere: %w", err)
 	}
@@ -68,7 +68,7 @@ func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, page 
 }
 
 func (permitRepo PermitRepo) SelectCountWhere(permitFilter models.PermitFilter) (int, error) {
-	selector, err := applyPermitExtras(permitRepo.countSelect.Where(permitFilterToEq(permitFilter)), permitFilter)
+	selector, err := applyPermitFilter(permitRepo.countSelect, permitFilter)
 	if err != nil {
 		return 0, fmt.Errorf("permit_repo.SelectCountWhere: %w", err)
 	}
@@ -187,7 +187,9 @@ func (permitRepo PermitRepo) Update(patch models.PermitPatch) error {
 	return nil
 }
 
-func applyPermitExtras(selector squirrel.SelectBuilder, f models.PermitFilter) (squirrel.SelectBuilder, error) {
+func applyPermitFilter(selector squirrel.SelectBuilder, f models.PermitFilter) (squirrel.SelectBuilder, error) {
+	selector = selector.Where(permitFilterToEq(f))
+
 	if f.Search != "" {
 		selector = selector.Where(permitSearchAsSQL(f.Search))
 	}
