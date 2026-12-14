@@ -1,14 +1,13 @@
 package storage
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/dannyvelas/parkspot-backend/errs"
 )
 
 var (
-	ErrNotFound = errors.New("not found")
+	ErrNotFound = errs.NewSentinel("ErrNotFound", "not found")
 
 	ErrDBConnecting      = errs.NewSentinel("ErrDBConnecting", "error connecting to database")
 	ErrDBQuery           = errs.NewSentinel("ErrDBQuery", "error querying database")
