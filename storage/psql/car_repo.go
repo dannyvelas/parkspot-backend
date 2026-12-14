@@ -164,12 +164,11 @@ func (carRepo CarRepo) Update(patch models.CarPatch) error {
 	if patch.Model != nil {
 		setMap["model"] = *patch.Model
 	}
-
-	carUpdate := stmtBuilder.Update("car").SetMap(setMap)
 	if patch.AmtParkingDaysUsed != nil {
-		carUpdate = carUpdate.Set("amt_parking_days_used", *patch.AmtParkingDaysUsed)
+		setMap["amt_parking_days_used"] = *patch.AmtParkingDaysUsed
 	}
 
+	carUpdate := stmtBuilder.Update("car").SetMap(setMap)
 	query, args, err := carUpdate.Where("car.id = ?", patch.ID).ToSql()
 	if err != nil {
 		return fmt.Errorf("car_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
