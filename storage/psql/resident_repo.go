@@ -56,8 +56,7 @@ func (residentRepo ResidentRepo) GetOne(id string) (models.Resident, error) {
 }
 
 func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilter, page storage.Page) ([]models.Resident, error) {
-	selector := applyResidentFilter(residentRepo.residentSelect, residentFilter).
-		OrderBy("first_name ASC")
+	selector := applyResidentFilter(residentRepo.residentSelect, residentFilter).OrderBy("first_name ASC")
 	if page.Limit > 0 {
 		selector = selector.Limit(uint64(page.Limit))
 	}
@@ -69,8 +68,7 @@ func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilte
 	}
 
 	residents := residentSlice{}
-	err = residentRepo.driver.Select(&residents, query, args...)
-	if err != nil {
+	if err := residentRepo.driver.Select(&residents, query, args...); err != nil {
 		return nil, fmt.Errorf("resident_repo.SelectWhere: %w: %v", storage.ErrDBQuery, err)
 	}
 
@@ -86,21 +84,11 @@ func (residentRepo ResidentRepo) SelectCountWhere(residentFilter models.Resident
 	}
 
 	var totalAmount int
-	err = residentRepo.driver.Get(&totalAmount, query, args...)
-	if err != nil {
+	if err := residentRepo.driver.Get(&totalAmount, query, args...); err != nil {
 		return 0, fmt.Errorf("resident_repo.SelectCountWhere: %w: %v", storage.ErrDBQuery, err)
 	}
 
 	return totalAmount, nil
-}
-
-func applyResidentFilter(selector squirrel.SelectBuilder, f models.ResidentFilter) squirrel.SelectBuilder {
-	selector = selector.Where(residentFilterToEq(f))
-
-	if f.Search != "" {
-		selector = selector.Where(residentSearchAsSQL(f.Search))
-	}
-	return selector
 }
 
 func (residentRepo ResidentRepo) AddToAmtParkingDaysUsed(id string, days int) error {
@@ -109,8 +97,7 @@ func (residentRepo ResidentRepo) AddToAmtParkingDaysUsed(id string, days int) er
     WHERE id = $2
   `
 
-	_, err := residentRepo.driver.Exec(query, days, id)
-	if err != nil {
+	if _, err := residentRepo.driver.Exec(query, days, id); err != nil {
 		return fmt.Errorf("resident_repo.AddToAmtParkingDaysUsed: %w: %v", storage.ErrDBExec, err)
 	}
 
@@ -150,8 +137,7 @@ func (residentRepo ResidentRepo) Create(resident models.Resident) error {
 		return fmt.Errorf("resident_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	_, err = residentRepo.driver.Exec(query, args...)
-	if err != nil {
+	if _, err := residentRepo.driver.Exec(query, args...); err != nil {
 		return fmt.Errorf("resident_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 
@@ -205,12 +191,20 @@ func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) error {
 		return fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	_, err = residentRepo.driver.Exec(query, args...)
-	if err != nil {
+	if _, err := residentRepo.driver.Exec(query, args...); err != nil {
 		return fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBExec, err)
 	}
 
 	return nil
+}
+
+func applyResidentFilter(selector squirrel.SelectBuilder, f models.ResidentFilter) squirrel.SelectBuilder {
+	selector = selector.Where(residentFilterToEq(f))
+
+	if f.Search != "" {
+		selector = selector.Where(residentSearchAsSQL(f.Search))
+	}
+	return selector
 }
 
 func residentSearchAsSQL(query string) squirrel.Sqlizer {
