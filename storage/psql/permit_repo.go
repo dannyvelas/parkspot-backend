@@ -59,8 +59,7 @@ func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, page 
 	}
 
 	permits := permitSlice{}
-	err = permitRepo.driver.Select(&permits, query, args...)
-	if err != nil {
+	if err := permitRepo.driver.Select(&permits, query, args...); err != nil {
 		return nil, fmt.Errorf("permit_repo.SelectWhere: %w: %v. %s. %v", storage.ErrDBQuery, err, query, args)
 	}
 
@@ -79,8 +78,7 @@ func (permitRepo PermitRepo) SelectCountWhere(permitFilter models.PermitFilter) 
 	}
 
 	var totalAmount int
-	err = permitRepo.driver.Get(&totalAmount, query, args...)
-	if err != nil {
+	if err := permitRepo.driver.Get(&totalAmount, query, args...); err != nil {
 		return 0, fmt.Errorf("permit_repo.SelectCountWhere: %w: %v", storage.ErrDBQuery, err)
 	}
 
@@ -94,8 +92,7 @@ func (permitRepo PermitRepo) GetOne(id int) (models.Permit, error) {
 	}
 
 	permit := permit{}
-	err = permitRepo.driver.Get(&permit, query, args...)
-	if err == sql.ErrNoRows {
+	if err := permitRepo.driver.Get(&permit, query, args...); err == sql.ErrNoRows {
 		return models.Permit{}, fmt.Errorf("permit_repo.GetOne: %w", storage.NewNotFound("permit"))
 	} else if err != nil {
 		return models.Permit{}, fmt.Errorf("permit_repo.GetOne: %w: %v", storage.ErrDBQuery, err)
@@ -133,8 +130,7 @@ func (permitRepo PermitRepo) Create(desiredPermit models.Permit) (int, error) {
 	}
 
 	var permitID int
-	err = permitRepo.driver.Get(&permitID, query, args...)
-	if err != nil {
+	if err := permitRepo.driver.Get(&permitID, query, args...); err != nil {
 		return 0, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 
@@ -179,8 +175,7 @@ func (permitRepo PermitRepo) Update(patch models.PermitPatch) error {
 		return fmt.Errorf("permit_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	_, err = permitRepo.driver.Exec(query, args...)
-	if err != nil {
+	if _, err := permitRepo.driver.Exec(query, args...); err != nil {
 		return fmt.Errorf("permit_repo.Update: %w: %v", storage.ErrDBExec, err)
 	}
 
