@@ -237,7 +237,7 @@ func permitStatusAsSQL(status models.Status) (squirrel.Sqlizer, error) {
 
 	whereSQL, ok := statusToSQL[status]
 	if !ok {
-		return nil, fmt.Errorf("permit_repo: unsupported status %v", status)
+		return nil, fmt.Errorf("permit_repo.permitStatusAsSQL: status %v: %w", status, storage.ErrUnsupportedStatus)
 	}
 	return whereSQL, nil
 }

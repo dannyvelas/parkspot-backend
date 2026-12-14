@@ -18,6 +18,8 @@ var (
 	ErrDBBuildingQuery   = errs.NewSentinel("ErrDBBuildingQuery", "error building database query")
 	ErrDBGetRowsAffected = errs.NewSentinel("ErrDBGetRowsAffected", "error getting rows affected by database query")
 	ErrDBPinging         = errs.NewSentinel("ErrDBPinging", "error pinging database")
+
+	ErrUnsupportedStatus = errs.NewSentinel("ErrUnsupportedStatus", "status not supported by this repo")
 )
 
 func NewNotFound(resource string) error {
