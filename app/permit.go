@@ -9,7 +9,6 @@ import (
 	"github.com/dannyvelas/parkspot-backend/config"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
-	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 	"github.com/dannyvelas/parkspot-backend/util"
 )
 
@@ -27,41 +26,27 @@ func NewPermitService(permitRepo storage.PermitRepo, residentRepo storage.Reside
 	}
 }
 
-func (s PermitService) GetAll(actor AccessPayload, status models.Status, limit, page int, reversed bool, search, residentID string) (models.ListWithMetadata[models.Permit], error) {
+func (s PermitService) GetAll(actor AccessPayload, filter models.PermitFilter, limit, page int, reversed bool) (models.ListWithMetadata[models.Permit], error) {
 	switch authz.ScopeFor(actor.Role, authz.Permit, authz.Read) {
 	case authz.None:
 		return models.ListWithMetadata[models.Permit]{}, Unauthorized{}
 	case authz.Own:
-		if residentID == "" {
-			residentID = actor.ID
-		} else if !authz.Owns(actor.ID, residentID) {
+		if filter.ResidentID == nil {
+			filter.ResidentID = util.ToPtr(actor.ID)
+		} else if !authz.Owns(actor.ID, *filter.ResidentID) {
 			return models.ListWithMetadata[models.Permit]{}, Unauthorized{Message: "cannot view permits of another resident"}
 		}
 	}
 
 	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
+	pg := storage.Page{Limit: boundedLimit, Offset: offset, Reversed: reversed}
 
-	var residentFilter models.PermitFilter
-	if residentID != "" {
-		residentFilter.ResidentID = util.ToPtr(residentID)
-	}
-
-	allPermits, err := s.permitRepo.SelectWhere(
-		residentFilter,
-		selectopts.WithStatus(status),
-		selectopts.WithLimitAndOffset(boundedLimit, offset),
-		selectopts.WithReversed(reversed),
-		selectopts.WithSearch(search),
-	)
+	allPermits, err := s.permitRepo.SelectWhere(filter, pg)
 	if err != nil {
 		return models.ListWithMetadata[models.Permit]{}, fmt.Errorf("error getting permits from permit repo: %w", err)
 	}
 
-	totalAmount, err := s.permitRepo.SelectCountWhere(
-		residentFilter,
-		selectopts.WithStatus(status),
-		selectopts.WithSearch(search),
-	)
+	totalAmount, err := s.permitRepo.SelectCountWhere(filter)
 	if err != nil {
 		return models.ListWithMetadata[models.Permit]{}, fmt.Errorf("error getting total amount from permit repo: %w", err)
 	}
@@ -252,8 +237,8 @@ func (s PermitService) findCar(p models.Permit) (models.Car, error) {
 func (s PermitService) validateCar(p models.Permit, c models.Car, residentUnlimDays bool) error {
 	// error out if it has active permits during dates requested
 	carActivePermitsDuring, err := s.permitRepo.SelectWhere(
-		models.PermitFilter{CarID: util.ToPtr(c.ID)},
-		selectopts.WithDateIntersect(p.StartDate, p.EndDate),
+		models.PermitFilter{CarID: util.ToPtr(c.ID), ActiveDuring: &models.DateRange{Start: p.StartDate, End: p.EndDate}},
+		storage.Page{},
 	)
 	if err != nil {
 		return fmt.Errorf("error getting active of car during dates in permitRepo: %w", err)
@@ -289,8 +274,8 @@ func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permi
 	}
 
 	residentActivePermitsDuring, err := s.permitRepo.SelectWhere(
-		models.PermitFilter{ResidentID: util.ToPtr(resident.ID)},
-		selectopts.WithDateIntersect(desiredPermit.StartDate, desiredPermit.EndDate),
+		models.PermitFilter{ResidentID: util.ToPtr(resident.ID), ActiveDuring: &models.DateRange{Start: desiredPermit.StartDate, End: desiredPermit.EndDate}},
+		storage.Page{},
 	)
 	if err != nil {
 		return models.Resident{}, fmt.Errorf("error getting active of resident during dates in permitRepo: %w", err)
