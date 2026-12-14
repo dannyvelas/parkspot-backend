@@ -37,20 +37,13 @@ func NewVisitorRepo(driver *sqlx.DB) storage.VisitorRepo {
 	}
 }
 
-func (visitorRepo VisitorRepo) SelectWhere(visitorFields models.Visitor, selectOpts ...selectopts.SelectOpt) ([]models.Visitor, error) {
+func (visitorRepo VisitorRepo) SelectWhere(visitorFilter models.VisitorFilter, selectOpts ...selectopts.SelectOpt) ([]models.Visitor, error) {
 	selector := visitorRepo.visitorSelect
 	for _, opt := range selectOpts {
 		selector = opt.Dispatch(visitorRepo, selector)
 	}
 
-	visitorSelect := selector.Where(rmEmptyVals(squirrel.Eq{
-		"id":          visitorFields.ID,
-		"resident_id": visitorFields.ResidentID,
-		"first_name":  visitorFields.FirstName,
-		"last_name":   visitorFields.LastName,
-	}))
-
-	query, args, err := visitorSelect.ToSql()
+	query, args, err := selector.Where(visitorFilterToEq(visitorFilter)).ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("visitor_repo.SelectWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -64,19 +57,13 @@ func (visitorRepo VisitorRepo) SelectWhere(visitorFields models.Visitor, selectO
 	return visitors.toModels(), nil
 }
 
-func (visitorRepo VisitorRepo) SelectCountWhere(visitorFields models.Visitor, selectOpts ...selectopts.SelectOpt) (int, error) {
+func (visitorRepo VisitorRepo) SelectCountWhere(visitorFilter models.VisitorFilter, selectOpts ...selectopts.SelectOpt) (int, error) {
 	selector := visitorRepo.countSelect
 	for _, opt := range selectOpts {
 		selector = opt.Dispatch(visitorRepo, selector)
 	}
 
-	countSelect := selector.Where(rmEmptyVals(squirrel.Eq{
-		"id":          visitorFields.ID,
-		"resident_id": visitorFields.ResidentID,
-		"first_name":  visitorFields.FirstName,
-		"last_name":   visitorFields.LastName,
-	}))
-	query, args, err := countSelect.ToSql()
+	query, args, err := selector.Where(visitorFilterToEq(visitorFilter)).ToSql()
 	if err != nil {
 		return 0, fmt.Errorf("visitor_repo.SelectCountWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -168,4 +155,21 @@ func (visitorRepo VisitorRepo) StatusAsSQL(status models.Status) (squirrel.Sqliz
 		}, true
 	}
 	return nil, false
+}
+
+func visitorFilterToEq(f models.VisitorFilter) squirrel.Eq {
+	eq := squirrel.Eq{}
+	if f.ID != nil {
+		eq["id"] = *f.ID
+	}
+	if f.ResidentID != nil {
+		eq["resident_id"] = *f.ResidentID
+	}
+	if f.FirstName != nil {
+		eq["first_name"] = *f.FirstName
+	}
+	if f.LastName != nil {
+		eq["last_name"] = *f.LastName
+	}
+	return eq
 }

@@ -14,6 +14,22 @@ type Visitor struct {
 	AccessEnd    time.Time `json:"accessEnd"`
 }
 
+type CreateVisitorRequest struct {
+	ResidentID   string    `json:"residentID"`
+	FirstName    string    `json:"firstName"`
+	LastName     string    `json:"lastName"`
+	Relationship string    `json:"relationship"`
+	AccessStart  time.Time `json:"accessStart"`
+	AccessEnd    time.Time `json:"accessEnd"`
+}
+
+type VisitorFilter struct {
+	ID         *string
+	ResidentID *string
+	FirstName  *string
+	LastName   *string
+}
+
 func NewVisitor(
 	id string,
 	residentID string,

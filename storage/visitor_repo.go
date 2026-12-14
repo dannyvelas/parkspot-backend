@@ -6,8 +6,8 @@ import (
 )
 
 type VisitorRepo interface {
-	SelectWhere(models.Visitor, ...selectopts.SelectOpt) ([]models.Visitor, error)
-	SelectCountWhere(models.Visitor, ...selectopts.SelectOpt) (int, error)
+	SelectWhere(models.VisitorFilter, ...selectopts.SelectOpt) ([]models.Visitor, error)
+	SelectCountWhere(models.VisitorFilter, ...selectopts.SelectOpt) (int, error)
 	Create(desiredVisitor models.Visitor) (string, error)
 	Delete(visitorID string) error
 	GetOne(visitorID string) (models.Visitor, error)
