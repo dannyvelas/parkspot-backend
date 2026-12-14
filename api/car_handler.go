@@ -34,7 +34,8 @@ func (h carHandler) get() http.HandlerFunc {
 			return
 		}
 
-		carsWithMetadata, err := h.carService.GetAll(actor, limit, page, reversed, search, "")
+		filter := models.CarFilter{Search: search}
+		carsWithMetadata, err := h.carService.GetAll(actor, filter, limit, page, reversed)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -173,7 +174,8 @@ func (h carHandler) getOfResident() http.HandlerFunc {
 			return
 		}
 
-		cars, err := h.carService.GetAll(actor, 0, 0, false, "", residentID)
+		filter := models.CarFilter{ResidentID: util.ToPtr(residentID)}
+		cars, err := h.carService.GetAll(actor, filter, 0, 0, false)
 		if err != nil {
 			respondError(w, r, err)
 			return
