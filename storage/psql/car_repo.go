@@ -8,7 +8,6 @@ import (
 	"github.com/Masterminds/squirrel"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
-	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -44,8 +43,7 @@ func (carRepo CarRepo) GetOne(id string) (models.Car, error) {
 	}
 
 	car := car{}
-	err = carRepo.driver.Get(&car, query, args...)
-	if err == sql.ErrNoRows {
+	if err := carRepo.driver.Get(&car, query, args...); err == sql.ErrNoRows {
 		return models.Car{}, fmt.Errorf("car_repo.GetOne: %w", storage.NewNotFound("car"))
 	} else if err != nil {
 		return models.Car{}, fmt.Errorf("car_repo.GetOne: %w: %v", storage.ErrDBQuery, err)
@@ -61,8 +59,7 @@ func (carRepo CarRepo) GetOneByLicensePlate(licensePlate string) (models.Car, er
 	}
 
 	car := car{}
-	err = carRepo.driver.Get(&car, query, args...)
-	if err == sql.ErrNoRows {
+	if err := carRepo.driver.Get(&car, query, args...); err == sql.ErrNoRows {
 		return models.Car{}, fmt.Errorf("car_repo.GetOneByLicensePlate: %w", storage.NewNotFound("car"))
 	} else if err != nil {
 		return models.Car{}, fmt.Errorf("car_repo.GetOneByLicensePlate: %w: %v", storage.ErrDBQuery, err)
@@ -71,44 +68,48 @@ func (carRepo CarRepo) GetOneByLicensePlate(licensePlate string) (models.Car, er
 	return car.toModels(), nil
 }
 
-func (carRepo CarRepo) SelectWhere(carFilter models.CarFilter, selectOpts ...selectopts.SelectOpt) ([]models.Car, error) {
-	selector := carRepo.carSelect
-	for _, opt := range selectOpts {
-		selector = opt.Dispatch(carRepo, selector)
+func (carRepo CarRepo) SelectWhere(carFilter models.CarFilter, page storage.Page) ([]models.Car, error) {
+	selector := applyCarExtras(carRepo.carSelect.Where(carFilterToEq(carFilter)), carFilter).
+		OrderBy(orderByID(page.Reversed))
+	if page.Limit > 0 {
+		selector = selector.Limit(uint64(page.Limit))
 	}
+	selector = selector.Offset(uint64(page.Offset))
 
-	query, args, err := selector.Where(carFilterToEq(carFilter)).ToSql()
+	query, args, err := selector.ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("car_repo.SelectWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
 	cars := carSlice{}
-	err = carRepo.driver.Select(&cars, query, args...)
-	if err != nil {
+	if err := carRepo.driver.Select(&cars, query, args...); err != nil {
 		return nil, fmt.Errorf("car_repo.SelectWhere: %w: %v", storage.ErrDBQuery, err)
 	}
 
 	return cars.toModels(), nil
 }
 
-func (carRepo CarRepo) SelectCountWhere(carFilter models.CarFilter, selectOpts ...selectopts.SelectOpt) (int, error) {
-	selector := carRepo.countSelect
-	for _, opt := range selectOpts {
-		selector = opt.Dispatch(carRepo, selector)
-	}
+func (carRepo CarRepo) SelectCountWhere(carFilter models.CarFilter) (int, error) {
+	selector := applyCarExtras(carRepo.countSelect.Where(carFilterToEq(carFilter)), carFilter)
 
-	query, args, err := selector.Where(carFilterToEq(carFilter)).ToSql()
+	query, args, err := selector.ToSql()
 	if err != nil {
-		return 0, fmt.Errorf("car_repo.SelectCount: %w: %v", storage.ErrDBBuildingQuery, err)
+		return 0, fmt.Errorf("car_repo.SelectCountWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
 	var totalAmount int
-	err = carRepo.driver.Get(&totalAmount, query, args...)
-	if err != nil {
-		return 0, fmt.Errorf("car_repo.GetCount: %w: %v", storage.ErrDBQuery, err)
+	if err := carRepo.driver.Get(&totalAmount, query, args...); err != nil {
+		return 0, fmt.Errorf("car_repo.SelectCountWhere: %w: %v", storage.ErrDBQuery, err)
 	}
 
 	return totalAmount, nil
+}
+
+func applyCarExtras(selector squirrel.SelectBuilder, f models.CarFilter) squirrel.SelectBuilder {
+	if f.Search != "" {
+		selector = selector.Where(carSearchAsSQL(f.Search))
+	}
+	return selector
 }
 
 func (carRepo CarRepo) Create(desiredCar models.Car) (string, error) {
@@ -142,8 +143,7 @@ func (carRepo CarRepo) AddToAmtParkingDaysUsed(id string, days int) error {
     WHERE id = $2
   `
 
-	_, err := carRepo.driver.Exec(query, days, id)
-	if err != nil {
+	if _, err := carRepo.driver.Exec(query, days, id); err != nil {
 		return fmt.Errorf("car_repo.AddToAmtParkingDaysUsed: %w: %v", storage.ErrDBExec, err)
 	}
 
@@ -174,8 +174,7 @@ func (carRepo CarRepo) Update(patch models.CarPatch) error {
 		return fmt.Errorf("car_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	_, err = carRepo.driver.Exec(query, args...)
-	if err != nil {
+	if _, err = carRepo.driver.Exec(query, args...); err != nil {
 		return fmt.Errorf("car_repo.Update: %w: %v", storage.ErrDBExec, err)
 	}
 
@@ -185,16 +184,14 @@ func (carRepo CarRepo) Update(patch models.CarPatch) error {
 func (carRepo CarRepo) Delete(id string) error {
 	const query = `DELETE FROM car WHERE id = $1`
 
-	_, err := carRepo.driver.Exec(query, id)
-	if err != nil {
+	if _, err := carRepo.driver.Exec(query, id); err != nil {
 		return fmt.Errorf("car_repo.Delete: %w: %v", storage.ErrDBExec, err)
 	}
 
 	return nil
 }
 
-// SearchAsSQL implements selectopts.SearchRepo
-func (carRepo CarRepo) SearchAsSQL(query string) squirrel.Sqlizer {
+func carSearchAsSQL(query string) squirrel.Sqlizer {
 	lcQuery := strings.ToLower(query)
 	return squirrel.Or{
 		squirrel.Expr("LOWER(car.resident_id) = ?", lcQuery),

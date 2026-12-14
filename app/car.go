@@ -7,7 +7,6 @@ import (
 	"github.com/dannyvelas/parkspot-backend/authz"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
-	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 	"github.com/dannyvelas/parkspot-backend/util"
 )
 
@@ -23,39 +22,27 @@ func NewCarService(carRepo storage.CarRepo, residentRepo storage.ResidentRepo) C
 	}
 }
 
-func (s CarService) GetAll(actor AccessPayload, limit, page int, reversed bool, search, residentID string) (models.ListWithMetadata[models.Car], error) {
+func (s CarService) GetAll(actor AccessPayload, filter models.CarFilter, limit, page int, reversed bool) (models.ListWithMetadata[models.Car], error) {
 	switch authz.ScopeFor(actor.Role, authz.Car, authz.Read) {
 	case authz.None:
 		return models.ListWithMetadata[models.Car]{}, Unauthorized{}
 	case authz.Own:
-		if residentID == "" {
-			residentID = actor.ID
-		} else if !authz.Owns(actor.ID, residentID) {
+		if filter.ResidentID == nil {
+			filter.ResidentID = util.ToPtr(actor.ID)
+		} else if !authz.Owns(actor.ID, *filter.ResidentID) {
 			return models.ListWithMetadata[models.Car]{}, Unauthorized{Message: "cannot view cars of another resident"}
 		}
 	}
 
 	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
+	pg := storage.Page{Limit: boundedLimit, Offset: offset, Reversed: reversed}
 
-	var residentFilter models.CarFilter
-	if residentID != "" {
-		residentFilter.ResidentID = util.ToPtr(residentID)
-	}
-
-	allCars, err := s.carRepo.SelectWhere(
-		residentFilter,
-		selectopts.WithLimitAndOffset(boundedLimit, offset),
-		selectopts.WithReversed(reversed),
-		selectopts.WithSearch(search),
-	)
+	allCars, err := s.carRepo.SelectWhere(filter, pg)
 	if err != nil {
 		return models.ListWithMetadata[models.Car]{}, fmt.Errorf("error getting cars from car repo: %w", err)
 	}
 
-	totalAmount, err := s.carRepo.SelectCountWhere(
-		residentFilter,
-		selectopts.WithSearch(search),
-	)
+	totalAmount, err := s.carRepo.SelectCountWhere(filter)
 	if err != nil {
 		return models.ListWithMetadata[models.Car]{}, fmt.Errorf("error getting total amount from car repo: %w", err)
 	}
@@ -142,7 +129,7 @@ func (s CarService) Update(actor AccessPayload, patch models.CarPatch) (models.C
 
 	// if license plate is being updated to a new one, make sure it's unique
 	if patch.LicensePlate != nil && *patch.LicensePlate != "" {
-		if cars, err := s.carRepo.SelectWhere(models.CarFilter{LicensePlate: patch.LicensePlate}); err != nil {
+		if cars, err := s.carRepo.SelectWhere(models.CarFilter{LicensePlate: patch.LicensePlate}, storage.Page{}); err != nil {
 			return models.Car{}, fmt.Errorf("car_service.update error getting car by license plate: %w", err)
 		} else if len(cars) != 0 && cars[0].ID != patch.ID {
 			// it's possible that the car we found with the same licensePlate in the database is the car we're currently updating
@@ -202,7 +189,7 @@ func (s CarService) create(desiredCar models.Car) (models.Car, error) {
 		}
 	}
 
-	if cars, err := s.carRepo.SelectWhere(models.CarFilter{LicensePlate: util.ToPtr(desiredCar.LicensePlate)}); err != nil {
+	if cars, err := s.carRepo.SelectWhere(models.CarFilter{LicensePlate: util.ToPtr(desiredCar.LicensePlate)}, storage.Page{}); err != nil {
 		return models.Car{}, fmt.Errorf("carService.createCar error getting car by licensePlate: %w", err)
 	} else if len(cars) != 0 {
 		return models.Car{}, AlreadyExists{Resource: "a car with this licensePlate " + desiredCar.LicensePlate}

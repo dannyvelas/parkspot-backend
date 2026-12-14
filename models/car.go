@@ -46,6 +46,7 @@ type CarFilter struct {
 	Color        *string
 	Make         *string
 	Model        *string
+	Search       string
 }
 
 func (c Car) Equal(other Car) bool {
