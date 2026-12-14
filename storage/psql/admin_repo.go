@@ -31,8 +31,7 @@ func (adminRepo AdminRepo) GetOne(id string) (models.Admin, error) {
   `
 
 	var admin admin
-	err := adminRepo.driver.Get(&admin, query, id)
-	if err == sql.ErrNoRows {
+	if err := adminRepo.driver.Get(&admin, query, id); err == sql.ErrNoRows {
 		return models.Admin{}, fmt.Errorf("admin_repo.GetOne: %w", storage.NewNotFound("admin"))
 	} else if err != nil {
 		return models.Admin{}, fmt.Errorf("admin_repo.GetOne: %w: %v", storage.ErrDBQueryScanOneRow, err)
@@ -76,8 +75,7 @@ func (adminRepo AdminRepo) Update(patch models.AdminPatch) error {
 func (adminRepo AdminRepo) IncrementTokenVersion(id string) error {
 	const query = `UPDATE admin SET token_version = token_version + 1 WHERE id = $1`
 
-	_, err := adminRepo.driver.Exec(query, id)
-	if err != nil {
+	if _, err := adminRepo.driver.Exec(query, id); err != nil {
 		return fmt.Errorf("admin_repo.IncrementTokenVersion: %w: %v", storage.ErrDBExec, err)
 	}
 
@@ -99,8 +97,7 @@ func (adminRepo AdminRepo) Create(desiredAdmin models.Admin) error {
 		return fmt.Errorf("admin_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	_, err = adminRepo.driver.Exec(query, args...)
-	if err != nil {
+	if _, err := adminRepo.driver.Exec(query, args...); err != nil {
 		return fmt.Errorf("admin_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 
