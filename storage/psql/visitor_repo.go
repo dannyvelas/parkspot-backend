@@ -8,7 +8,6 @@ import (
 	"github.com/Masterminds/squirrel"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
-	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -37,13 +36,18 @@ func NewVisitorRepo(driver *sqlx.DB) storage.VisitorRepo {
 	}
 }
 
-func (visitorRepo VisitorRepo) SelectWhere(visitorFilter models.VisitorFilter, selectOpts ...selectopts.SelectOpt) ([]models.Visitor, error) {
-	selector := visitorRepo.visitorSelect
-	for _, opt := range selectOpts {
-		selector = opt.Dispatch(visitorRepo, selector)
+func (visitorRepo VisitorRepo) SelectWhere(visitorFilter models.VisitorFilter, page storage.Page) ([]models.Visitor, error) {
+	selector, err := applyVisitorFilter(visitorRepo.visitorSelect, visitorFilter)
+	if err != nil {
+		return nil, fmt.Errorf("visitor_repo.SelectWhere: %w", err)
 	}
+	selector = selector.OrderBy(orderByID(page.Reversed))
+	if page.Limit > 0 {
+		selector = selector.Limit(uint64(page.Limit))
+	}
+	selector = selector.Offset(uint64(page.Offset))
 
-	query, args, err := selector.Where(visitorFilterToEq(visitorFilter)).ToSql()
+	query, args, err := selector.ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("visitor_repo.SelectWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -57,13 +61,13 @@ func (visitorRepo VisitorRepo) SelectWhere(visitorFilter models.VisitorFilter, s
 	return visitors.toModels(), nil
 }
 
-func (visitorRepo VisitorRepo) SelectCountWhere(visitorFilter models.VisitorFilter, selectOpts ...selectopts.SelectOpt) (int, error) {
-	selector := visitorRepo.countSelect
-	for _, opt := range selectOpts {
-		selector = opt.Dispatch(visitorRepo, selector)
+func (visitorRepo VisitorRepo) SelectCountWhere(visitorFilter models.VisitorFilter) (int, error) {
+	selector, err := applyVisitorFilter(visitorRepo.countSelect, visitorFilter)
+	if err != nil {
+		return 0, fmt.Errorf("visitor_repo.SelectCountWhere: %w", err)
 	}
 
-	query, args, err := selector.Where(visitorFilterToEq(visitorFilter)).ToSql()
+	query, args, err := selector.ToSql()
 	if err != nil {
 		return 0, fmt.Errorf("visitor_repo.SelectCountWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -75,6 +79,25 @@ func (visitorRepo VisitorRepo) SelectCountWhere(visitorFilter models.VisitorFilt
 	}
 
 	return totalAmount, nil
+}
+
+// applyVisitorFilter does the entire VisitorFilter -> WHERE translation: equality fields AND search/status.
+func applyVisitorFilter(selector squirrel.SelectBuilder, f models.VisitorFilter) (squirrel.SelectBuilder, error) {
+	selector = selector.Where(visitorFilterToEq(f))
+
+	if f.Search != "" {
+		selector = selector.Where(visitorSearchAsSQL(f.Search))
+	}
+
+	statusSQL, err := visitorStatusAsSQL(f.Status)
+	if err != nil {
+		return selector, err
+	}
+	if statusSQL != nil {
+		selector = selector.Where(statusSQL)
+	}
+
+	return selector, nil
 }
 
 func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (string, error) {
@@ -137,7 +160,7 @@ func (visitorRepo VisitorRepo) GetOne(visitorID string) (models.Visitor, error) 
 	return visitor.toModels(), nil
 }
 
-func (visitorRepo VisitorRepo) SearchAsSQL(query string) squirrel.Sqlizer {
+func visitorSearchAsSQL(query string) squirrel.Sqlizer {
 	likeQuery := "%" + strings.ToLower(query) + "%"
 	return squirrel.Or{
 		squirrel.Expr("visitor.resident_id ILIKE ?", likeQuery),
@@ -146,14 +169,18 @@ func (visitorRepo VisitorRepo) SearchAsSQL(query string) squirrel.Sqlizer {
 	}
 }
 
-func (visitorRepo VisitorRepo) StatusAsSQL(status models.Status) (squirrel.Sqlizer, bool) {
+// visitorStatusAsSQL: AnyStatus means "no filter" (nil, nil); any other unmapped status is an error, not a silent no-op
+func visitorStatusAsSQL(status models.Status) (squirrel.Sqlizer, error) {
+	if status == models.AnyStatus {
+		return nil, nil
+	}
 	if status == models.ActiveStatus {
 		return squirrel.And{
 			squirrel.Expr("visitor.access_start <= extract(epoch from now())"),
 			squirrel.Expr("visitor.access_end >= extract(epoch from now())"),
-		}, true
+		}, nil
 	}
-	return nil, false
+	return nil, fmt.Errorf("visitor_repo.visitorStatusAsSQL: status %v: %w", status, storage.ErrUnsupportedStatus)
 }
 
 func visitorFilterToEq(f models.VisitorFilter) squirrel.Eq {

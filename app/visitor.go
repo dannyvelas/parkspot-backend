@@ -7,7 +7,6 @@ import (
 	"github.com/dannyvelas/parkspot-backend/authz"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
-	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 	"github.com/dannyvelas/parkspot-backend/util"
 )
 
@@ -21,40 +20,27 @@ func NewVisitorService(visitorRepo storage.VisitorRepo) VisitorService {
 	}
 }
 
-func (s VisitorService) Get(actor AccessPayload, status models.Status, limit, page int, search, residentID string) (models.ListWithMetadata[models.Visitor], error) {
+func (s VisitorService) Get(actor AccessPayload, filter models.VisitorFilter, limit, page int) (models.ListWithMetadata[models.Visitor], error) {
 	switch authz.ScopeFor(actor.Role, authz.Visitor, authz.Read) {
 	case authz.None:
 		return models.ListWithMetadata[models.Visitor]{}, Unauthorized{}
 	case authz.Own:
-		if residentID == "" {
-			residentID = actor.ID
-		} else if !authz.Owns(actor.ID, residentID) {
+		if filter.ResidentID == nil {
+			filter.ResidentID = util.ToPtr(actor.ID)
+		} else if !authz.Owns(actor.ID, *filter.ResidentID) {
 			return models.ListWithMetadata[models.Visitor]{}, Unauthorized{Message: "cannot view visitors of another resident"}
 		}
 	}
 
 	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
+	pg := storage.Page{Limit: boundedLimit, Offset: offset}
 
-	var residentFilter models.VisitorFilter
-	if residentID != "" {
-		residentFilter.ResidentID = util.ToPtr(residentID)
-	}
-
-	allVisitors, err := s.visitorRepo.SelectWhere(
-		residentFilter,
-		selectopts.WithStatus(status),
-		selectopts.WithSearch(search),
-		selectopts.WithLimitAndOffset(boundedLimit, offset),
-	)
+	allVisitors, err := s.visitorRepo.SelectWhere(filter, pg)
 	if err != nil {
 		return models.ListWithMetadata[models.Visitor]{}, fmt.Errorf("error getting all visitors from visitor repo: %w", err)
 	}
 
-	totalAmount, err := s.visitorRepo.SelectCountWhere(
-		residentFilter,
-		selectopts.WithStatus(status),
-		selectopts.WithSearch(search),
-	)
+	totalAmount, err := s.visitorRepo.SelectCountWhere(filter)
 	if err != nil {
 		return models.ListWithMetadata[models.Visitor]{}, fmt.Errorf("error getting count of all visitors from visitor repo: %w", err)
 	}
