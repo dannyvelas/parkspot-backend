@@ -33,7 +33,8 @@ func (h residentHandler) getAll() http.HandlerFunc {
 			return
 		}
 
-		residentsWithMetadata, err := h.residentService.GetAll(actor, limit, page, search)
+		filter := models.ResidentFilter{Search: search}
+		residentsWithMetadata, err := h.residentService.GetAll(actor, filter, limit, page)
 		if err != nil {
 			respondError(w, r, err)
 			return

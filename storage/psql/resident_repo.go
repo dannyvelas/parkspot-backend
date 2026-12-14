@@ -8,7 +8,6 @@ import (
 	"github.com/Masterminds/squirrel"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
-	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -56,13 +55,15 @@ func (residentRepo ResidentRepo) GetOne(id string) (models.Resident, error) {
 	return resident.toModels(), nil
 }
 
-func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilter, selectOpts ...selectopts.SelectOpt) ([]models.Resident, error) {
-	selector := residentRepo.residentSelect
-	for _, opt := range selectOpts {
-		selector = opt.Dispatch(residentRepo, selector)
+func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilter, page storage.Page) ([]models.Resident, error) {
+	selector := applyResidentExtras(residentRepo.residentSelect.Where(residentFilterToEq(residentFilter)), residentFilter).
+		OrderBy("first_name ASC")
+	if page.Limit > 0 {
+		selector = selector.Limit(uint64(page.Limit))
 	}
+	selector = selector.Offset(uint64(page.Offset))
 
-	query, args, err := selector.Where(residentFilterToEq(residentFilter)).OrderBy("first_name ASC").ToSql()
+	query, args, err := selector.ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("resident_repo.SelectWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -76,13 +77,10 @@ func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilte
 	return residents.toModels(), nil
 }
 
-func (residentRepo ResidentRepo) SelectCountWhere(residentFilter models.ResidentFilter, selectOpts ...selectopts.SelectOpt) (int, error) {
-	selector := residentRepo.countSelect
-	for _, opt := range selectOpts {
-		selector = opt.Dispatch(residentRepo, selector)
-	}
+func (residentRepo ResidentRepo) SelectCountWhere(residentFilter models.ResidentFilter) (int, error) {
+	selector := applyResidentExtras(residentRepo.countSelect.Where(residentFilterToEq(residentFilter)), residentFilter)
 
-	query, args, err := selector.Where(residentFilterToEq(residentFilter)).ToSql()
+	query, args, err := selector.ToSql()
 	if err != nil {
 		return 0, fmt.Errorf("resident_repo.SelectCountWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -94,6 +92,13 @@ func (residentRepo ResidentRepo) SelectCountWhere(residentFilter models.Resident
 	}
 
 	return totalAmount, nil
+}
+
+func applyResidentExtras(selector squirrel.SelectBuilder, f models.ResidentFilter) squirrel.SelectBuilder {
+	if f.Search != "" {
+		selector = selector.Where(residentSearchAsSQL(f.Search))
+	}
+	return selector
 }
 
 func (residentRepo ResidentRepo) AddToAmtParkingDaysUsed(id string, days int) error {
@@ -206,7 +211,7 @@ func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) error {
 	return nil
 }
 
-func (residentRepo ResidentRepo) SearchAsSQL(query string) squirrel.Sqlizer {
+func residentSearchAsSQL(query string) squirrel.Sqlizer {
 	lcQuery := strings.ToLower(query)
 	return squirrel.Or{
 		squirrel.Expr("LOWER(resident.id) = ?", strings.ToLower(lcQuery)),

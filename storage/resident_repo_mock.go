@@ -2,7 +2,6 @@ package storage
 
 import (
 	"github.com/dannyvelas/parkspot-backend/models"
-	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
 	"github.com/dannyvelas/parkspot-backend/util"
 )
 
@@ -22,7 +21,7 @@ func (residentRepoMock *ResidentRepoMock) GetOne(id string) (models.Resident, er
 	return residentRepoMock.residents[i], nil
 }
 
-func (residentRepoMock *ResidentRepoMock) SelectWhere(residentFilter models.ResidentFilter, selectOpts ...selectopts.SelectOpt) ([]models.Resident, error) {
+func (residentRepoMock *ResidentRepoMock) SelectWhere(residentFilter models.ResidentFilter, page Page) ([]models.Resident, error) {
 	var residentsFound []models.Resident
 	for _, resident := range residentRepoMock.residents {
 		if (residentFilter.ID == nil || *residentFilter.ID == resident.ID) &&
@@ -36,7 +35,7 @@ func (residentRepoMock *ResidentRepoMock) SelectWhere(residentFilter models.Resi
 	return residentsFound, nil
 }
 
-func (residentRepoMock *ResidentRepoMock) SelectCountWhere(residentFilter models.ResidentFilter, selectOpts ...selectopts.SelectOpt) (int, error) {
+func (residentRepoMock *ResidentRepoMock) SelectCountWhere(residentFilter models.ResidentFilter) (int, error) {
 	return len(residentRepoMock.residents), nil
 }
 
