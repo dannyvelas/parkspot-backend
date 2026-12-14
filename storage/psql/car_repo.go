@@ -69,8 +69,7 @@ func (carRepo CarRepo) GetOneByLicensePlate(licensePlate string) (models.Car, er
 }
 
 func (carRepo CarRepo) SelectWhere(carFilter models.CarFilter, page storage.Page) ([]models.Car, error) {
-	selector := applyCarFilter(carRepo.carSelect, carFilter).
-		OrderBy(orderByID(page.Reversed))
+	selector := applyCarFilter(carRepo.carSelect, carFilter).OrderBy(orderByID(page.Reversed))
 	if page.Limit > 0 {
 		selector = selector.Limit(uint64(page.Limit))
 	}
@@ -105,15 +104,6 @@ func (carRepo CarRepo) SelectCountWhere(carFilter models.CarFilter) (int, error)
 	return totalAmount, nil
 }
 
-func applyCarFilter(selector squirrel.SelectBuilder, f models.CarFilter) squirrel.SelectBuilder {
-	selector = selector.Where(carFilterToEq(f))
-
-	if f.Search != "" {
-		selector = selector.Where(carSearchAsSQL(f.Search))
-	}
-	return selector
-}
-
 func (carRepo CarRepo) Create(desiredCar models.Car) (string, error) {
 	updateMap := make(squirrel.Eq)
 	if desiredCar.ID != "" {
@@ -131,8 +121,7 @@ func (carRepo CarRepo) Create(desiredCar models.Car) (string, error) {
 	}
 
 	var id string
-	err = carRepo.driver.Get(&id, query, args...)
-	if err != nil {
+	if err := carRepo.driver.Get(&id, query, args...); err != nil {
 		return "", fmt.Errorf("car_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 
@@ -191,6 +180,15 @@ func (carRepo CarRepo) Delete(id string) error {
 	}
 
 	return nil
+}
+
+func applyCarFilter(selector squirrel.SelectBuilder, f models.CarFilter) squirrel.SelectBuilder {
+	selector = selector.Where(carFilterToEq(f))
+
+	if f.Search != "" {
+		selector = selector.Where(carSearchAsSQL(f.Search))
+	}
+	return selector
 }
 
 func carSearchAsSQL(query string) squirrel.Sqlizer {
