@@ -78,8 +78,7 @@ func (visitorRepo VisitorRepo) SelectCountWhere(visitorFilter models.VisitorFilt
 }
 
 func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (string, error) {
-	sq := squirrel.StatementBuilder.PlaceholderFormat(squirrel.Dollar)
-	query, args, err := sq.
+	query, args, err := stmtBuilder.
 		Insert("visitor").
 		SetMap(squirrel.Eq{
 			"resident_id":  desiredVisitor.ResidentID,
