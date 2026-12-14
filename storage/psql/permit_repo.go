@@ -49,9 +49,7 @@ func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, selec
 		selector = opt.Dispatch(permitRepo, selector)
 	}
 
-	permitSelect := selector.Where(permitFilterToEq(permitFilter))
-
-	query, args, err := permitSelect.ToSql()
+	query, args, err := selector.Where(permitFilterToEq(permitFilter)).ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("permit_repo.SelectWhere: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -71,9 +69,7 @@ func (permitRepo PermitRepo) SelectCountWhere(permitFilter models.PermitFilter, 
 		selector = opt.Dispatch(permitRepo, selector)
 	}
 
-	countSelect := selector.Where(permitFilterToEq(permitFilter))
-
-	query, args, err := countSelect.ToSql()
+	query, args, err := selector.Where(permitFilterToEq(permitFilter)).ToSql()
 	if err != nil {
 		return 0, fmt.Errorf("permit_repo.GetCount: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -172,8 +168,8 @@ func (permitRepo PermitRepo) Update(patch models.PermitPatch) error {
 	if patch.Model != nil {
 		setMap["model"] = *patch.Model
 	}
-	permitUpdate := stmtBuilder.Update("permit").SetMap(setMap)
 
+	permitUpdate := stmtBuilder.Update("permit").SetMap(setMap)
 	query, args, err := permitUpdate.Where("permit.id = ?", patch.ID).ToSql()
 	if err != nil {
 		return fmt.Errorf("permit_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
