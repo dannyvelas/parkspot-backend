@@ -10,6 +10,15 @@ type Admin struct {
 	TokenVersion *int   `json:"-"`
 }
 
+type AdminPatch struct {
+	ID           string
+	FirstName    *string
+	LastName     *string
+	Email        *string
+	Password     *string
+	IsPrivileged *bool
+}
+
 func NewAdmin(id, firstName, lastName, email, password string, isPrivileged bool, tokenVersion int) Admin {
 	return Admin{
 		ID:           id,

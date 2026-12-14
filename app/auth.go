@@ -167,7 +167,7 @@ func (a AuthService) setPassword(id, newPass string) error {
 	if models.IsResidentID(id) {
 		_, err = a.residentService.update(models.ResidentPatch{ID: id, Password: util.ToPtr(newPass)})
 	} else {
-		_, err = a.adminService.Update(models.Admin{ID: id, Password: newPass})
+		_, err = a.adminService.Update(models.AdminPatch{ID: id, Password: util.ToPtr(newPass)})
 	}
 
 	if err != nil {

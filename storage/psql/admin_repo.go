@@ -41,19 +41,26 @@ func (adminRepo AdminRepo) GetOne(id string) (models.Admin, error) {
 	return admin.toModels(), nil
 }
 
-func (adminRepo AdminRepo) Update(adminFields models.Admin) error {
-	adminUpdate := stmtBuilder.Update("admin").SetMap(rmEmptyVals(squirrel.Eq{
-		"first_name":    adminFields.FirstName,
-		"last_name":     adminFields.LastName,
-		"email":         adminFields.Email,
-		"password":      adminFields.Password,
-		"is_privileged": adminFields.IsPrivileged,
-	}))
-	if adminFields.TokenVersion != nil {
-		adminUpdate = adminUpdate.Set("token_version", *adminFields.TokenVersion)
+func (adminRepo AdminRepo) Update(patch models.AdminPatch) error {
+	setMap := squirrel.Eq{}
+	if patch.FirstName != nil {
+		setMap["first_name"] = *patch.FirstName
 	}
+	if patch.LastName != nil {
+		setMap["last_name"] = *patch.LastName
+	}
+	if patch.Email != nil {
+		setMap["email"] = *patch.Email
+	}
+	if patch.Password != nil {
+		setMap["password"] = *patch.Password
+	}
+	if patch.IsPrivileged != nil {
+		setMap["is_privileged"] = *patch.IsPrivileged
+	}
+	adminUpdate := stmtBuilder.Update("admin").SetMap(setMap)
 
-	query, args, err := adminUpdate.Where("admin.id = ?", adminFields.ID).ToSql()
+	query, args, err := adminUpdate.Where("admin.id = ?", patch.ID).ToSql()
 	if err != nil {
 		return fmt.Errorf("admin_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
