@@ -185,15 +185,14 @@ func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) error {
 	if patch.Password != nil {
 		setMap["password"] = *patch.Password
 	}
-
-	residentUpdate := stmtBuilder.Update("resident").SetMap(setMap)
 	if patch.UnlimDays != nil {
-		residentUpdate = residentUpdate.Set("unlim_days", *patch.UnlimDays)
+		setMap["unlim_days"] = *patch.UnlimDays
 	}
 	if patch.AmtParkingDaysUsed != nil {
-		residentUpdate = residentUpdate.Set("amt_parking_days_used", *patch.AmtParkingDaysUsed)
+		setMap["amt_parking_days_used"] = *patch.AmtParkingDaysUsed
 	}
 
+	residentUpdate := stmtBuilder.Update("resident").SetMap(setMap)
 	query, args, err := residentUpdate.Where("resident.id = ?", patch.ID).ToSql()
 	if err != nil {
 		return fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
