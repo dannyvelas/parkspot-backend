@@ -8,6 +8,7 @@ import (
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/dannyvelas/parkspot-backend/storage/selectopts"
+	"github.com/dannyvelas/parkspot-backend/util"
 )
 
 type VisitorService struct {
@@ -34,8 +35,13 @@ func (s VisitorService) Get(actor AccessPayload, status models.Status, limit, pa
 
 	boundedLimit, offset := getBoundedLimitAndOffset(limit, page)
 
+	var residentFilter models.VisitorFilter
+	if residentID != "" {
+		residentFilter.ResidentID = util.ToPtr(residentID)
+	}
+
 	allVisitors, err := s.visitorRepo.SelectWhere(
-		models.Visitor{ResidentID: residentID},
+		residentFilter,
 		selectopts.WithStatus(status),
 		selectopts.WithSearch(search),
 		selectopts.WithLimitAndOffset(boundedLimit, offset),
@@ -45,7 +51,7 @@ func (s VisitorService) Get(actor AccessPayload, status models.Status, limit, pa
 	}
 
 	totalAmount, err := s.visitorRepo.SelectCountWhere(
-		models.Visitor{ResidentID: residentID},
+		residentFilter,
 		selectopts.WithStatus(status),
 		selectopts.WithSearch(search),
 	)

@@ -45,8 +45,8 @@ func (h visitorHandler) get(status models.Status) http.HandlerFunc {
 
 func (h visitorHandler) create() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var desiredVisitor models.Visitor
-		if err := json.NewDecoder(r.Body).Decode(&desiredVisitor); err != nil {
+		var req models.CreateVisitorRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			respondError(w, r, Malformed("New Visitor Request"))
 			return
 		}
@@ -55,6 +55,15 @@ func (h visitorHandler) create() http.HandlerFunc {
 		if err != nil {
 			respondError(w, r, fmt.Errorf("visitor_handler.create: error getting access payload: %w", err))
 			return
+		}
+
+		desiredVisitor := models.Visitor{
+			ResidentID:   req.ResidentID,
+			FirstName:    req.FirstName,
+			LastName:     req.LastName,
+			Relationship: req.Relationship,
+			AccessStart:  req.AccessStart,
+			AccessEnd:    req.AccessEnd,
 		}
 
 		visitor, err := h.visitorService.Create(actor, desiredVisitor)
