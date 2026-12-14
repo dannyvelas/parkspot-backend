@@ -53,8 +53,7 @@ func (visitorRepo VisitorRepo) SelectWhere(visitorFilter models.VisitorFilter, p
 	}
 
 	visitors := visitorSlice{}
-	err = visitorRepo.driver.Select(&visitors, query, args...)
-	if err != nil {
+	if err := visitorRepo.driver.Select(&visitors, query, args...); err != nil {
 		return nil, fmt.Errorf("visitor_repo.SelectWhere: %w: %v", storage.ErrDBQuery, err)
 	}
 
@@ -73,31 +72,11 @@ func (visitorRepo VisitorRepo) SelectCountWhere(visitorFilter models.VisitorFilt
 	}
 
 	var totalAmount int
-	err = visitorRepo.driver.Get(&totalAmount, query, args...)
-	if err != nil {
+	if err := visitorRepo.driver.Get(&totalAmount, query, args...); err != nil {
 		return 0, fmt.Errorf("visitor_repo.SelectCountWhere: %w: %v", storage.ErrDBQuery, err)
 	}
 
 	return totalAmount, nil
-}
-
-// applyVisitorFilter does the entire VisitorFilter -> WHERE translation: equality fields AND search/status.
-func applyVisitorFilter(selector squirrel.SelectBuilder, f models.VisitorFilter) (squirrel.SelectBuilder, error) {
-	selector = selector.Where(visitorFilterToEq(f))
-
-	if f.Search != "" {
-		selector = selector.Where(visitorSearchAsSQL(f.Search))
-	}
-
-	statusSQL, err := visitorStatusAsSQL(f.Status)
-	if err != nil {
-		return selector, err
-	}
-	if statusSQL != nil {
-		selector = selector.Where(statusSQL)
-	}
-
-	return selector, nil
 }
 
 func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (string, error) {
@@ -118,8 +97,7 @@ func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (string, er
 	}
 
 	var visitorID string
-	err = visitorRepo.driver.Get(&visitorID, query, args...)
-	if err != nil {
+	if err := visitorRepo.driver.Get(&visitorID, query, args...); err != nil {
 		return "", fmt.Errorf("visitor_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 
@@ -150,14 +128,31 @@ func (visitorRepo VisitorRepo) GetOne(visitorID string) (models.Visitor, error) 
 	}
 
 	visitor := visitor{}
-	err = visitorRepo.driver.Get(&visitor, query, args...)
-	if err == sql.ErrNoRows {
+	if err := visitorRepo.driver.Get(&visitor, query, args...); err == sql.ErrNoRows {
 		return models.Visitor{}, fmt.Errorf("visitor_repo.GetOne: %w", storage.NewNotFound("visitor"))
 	} else if err != nil {
 		return models.Visitor{}, fmt.Errorf("visitor_repo.GetOne: %w: %v", storage.ErrDBQuery, err)
 	}
 
 	return visitor.toModels(), nil
+}
+
+func applyVisitorFilter(selector squirrel.SelectBuilder, f models.VisitorFilter) (squirrel.SelectBuilder, error) {
+	selector = selector.Where(visitorFilterToEq(f))
+
+	if f.Search != "" {
+		selector = selector.Where(visitorSearchAsSQL(f.Search))
+	}
+
+	statusSQL, err := visitorStatusAsSQL(f.Status)
+	if err != nil {
+		return selector, err
+	}
+	if statusSQL != nil {
+		selector = selector.Where(statusSQL)
+	}
+
+	return selector, nil
 }
 
 func visitorSearchAsSQL(query string) squirrel.Sqlizer {
@@ -169,7 +164,6 @@ func visitorSearchAsSQL(query string) squirrel.Sqlizer {
 	}
 }
 
-// visitorStatusAsSQL: AnyStatus means "no filter" (nil, nil); any other unmapped status is an error, not a silent no-op
 func visitorStatusAsSQL(status models.Status) (squirrel.Sqlizer, error) {
 	if status == models.AnyStatus {
 		return nil, nil
