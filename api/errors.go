@@ -5,8 +5,6 @@ import (
 	"github.com/dannyvelas/parkspot-backend/errs"
 )
 
-func BadRequest(message string) app.InvalidFields { return app.InvalidFields{Message: message} }
-
 func Malformed(payload string) app.InvalidFields {
 	return app.InvalidFields{Message: payload + " malformed"}
 }
