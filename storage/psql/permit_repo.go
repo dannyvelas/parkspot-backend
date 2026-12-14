@@ -47,11 +47,7 @@ func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, page 
 	if err != nil {
 		return nil, fmt.Errorf("permit_repo.SelectWhere: %w", err)
 	}
-	selector = selector.OrderBy(orderByID(page.Reversed))
-	if page.Limit > 0 {
-		selector = selector.Limit(uint64(page.Limit))
-	}
-	selector = selector.Offset(uint64(page.Offset))
+	selector = applyPage(selector, page, orderByID(page.Reversed))
 
 	query, args, err := selector.ToSql()
 	if err != nil {

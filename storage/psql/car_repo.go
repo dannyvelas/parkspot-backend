@@ -69,11 +69,7 @@ func (carRepo CarRepo) GetOneByLicensePlate(licensePlate string) (models.Car, er
 }
 
 func (carRepo CarRepo) SelectWhere(carFilter models.CarFilter, page storage.Page) ([]models.Car, error) {
-	selector := applyCarFilter(carRepo.carSelect, carFilter).OrderBy(orderByID(page.Reversed))
-	if page.Limit > 0 {
-		selector = selector.Limit(uint64(page.Limit))
-	}
-	selector = selector.Offset(uint64(page.Offset))
+	selector := applyPage(applyCarFilter(carRepo.carSelect, carFilter), page, orderByID(page.Reversed))
 
 	query, args, err := selector.ToSql()
 	if err != nil {
