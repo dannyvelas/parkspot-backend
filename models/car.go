@@ -22,15 +22,6 @@ func NewCar(id, residentID, licensePlate, color, make, model string, amtParkingD
 	}
 }
 
-type CreateCarRequest struct {
-	ID           string `json:"id"`
-	ResidentID   string `json:"residentID"`
-	LicensePlate string `json:"licensePlate"`
-	Color        string `json:"color"`
-	Make         string `json:"make"`
-	Model        string `json:"model"`
-}
-
 type CarPatch struct {
 	ID                 string  `json:"id"`
 	LicensePlate       *string `json:"licensePlate"`

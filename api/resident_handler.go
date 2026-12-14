@@ -125,7 +125,15 @@ func (h residentHandler) deleteOne() http.HandlerFunc {
 
 func (h residentHandler) create() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req models.CreateResidentRequest
+		var req struct {
+			ID        string `json:"id"`
+			FirstName string `json:"firstName"`
+			LastName  string `json:"lastName"`
+			Phone     string `json:"phone"`
+			Email     string `json:"email"`
+			Password  string `json:"password"`
+			UnlimDays *bool  `json:"unlimDays"`
+		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			respondError(w, r, Malformed("NewResidentReq"))
 			return
