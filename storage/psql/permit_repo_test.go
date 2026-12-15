@@ -1,0 +1,106 @@
+package psql
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/dannyvelas/parkspot-backend/models"
+	"github.com/dannyvelas/parkspot-backend/storage"
+	"github.com/dannyvelas/parkspot-backend/util"
+	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+	"github.com/testcontainers/testcontainers-go"
+)
+
+type permitRepoTestSuite struct {
+	suite.Suite
+	container testcontainers.Container
+	database  Database
+}
+
+func TestPermitRepo(t *testing.T) {
+	suite.Run(t, new(permitRepoTestSuite))
+}
+
+func (suite *permitRepoTestSuite) SetupSuite() {
+	container, database, err := NewSandboxDatabase()
+	if err != nil {
+		suite.T().Fatalf("error getting sandbox database: %v", err)
+	}
+	suite.container = container
+	suite.database = database
+
+	if err := database.ResidentRepo().Create(models.TestResident); err != nil {
+		suite.TearDownSuite()
+		suite.T().Fatalf("tearing down because failed to create resident: %v", err)
+	}
+}
+
+func (suite *permitRepoTestSuite) TearDownSuite() {
+	if err := suite.container.Terminate(context.Background()); err != nil {
+		require.NoError(suite.T(), fmt.Errorf("error tearing down container: %v", err))
+	}
+}
+
+func (suite *permitRepoTestSuite) TearDownTest() {
+	if err := suite.database.ResetTables("permit", "car"); err != nil {
+		suite.T().Fatalf("encountered error resetting tables in-between tests: %v", err)
+	}
+}
+
+func (suite *permitRepoTestSuite) TestCreate_RollsBackCarOnPermitInsertFailure() {
+	startDate := time.Now()
+	plan := storage.PermitCreationPlan{
+		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp1", Color: "color", Make: "make", Model: "model"},
+		// the permit's ResidentID is deliberately different from (and nonexistent, unlike)
+		// NewCar's, so the car insert succeeds but the permit insert fails on its own FK
+		// violation. in production these would always match; here they're split on purpose,
+		// to prove the earlier, already-succeeded car insert gets rolled back too.
+		Permit: models.Permit{
+			ResidentID:   "ZZZZZZZZ",
+			LicensePlate: "txlp1",
+			Color:        "color",
+			Make:         "make",
+			Model:        "model",
+			StartDate:    startDate,
+			EndDate:      startDate.Add(24 * time.Hour),
+		},
+		PermitLength: 1,
+	}
+
+	_, err := suite.database.PermitRepo().Create(plan)
+	require.Error(suite.T(), err)
+
+	cars, err := suite.database.CarRepo().SelectWhere(models.CarFilter{LicensePlate: util.ToPtr("txlp1")}, storage.Page{})
+	require.NoError(suite.T(), err)
+	require.Empty(suite.T(), cars, "a car inserted inside a transaction whose later permit insert fails should be rolled back")
+}
+
+func (suite *permitRepoTestSuite) TestCreate_CommitsOnSuccess() {
+	startDate := time.Now()
+	plan := storage.PermitCreationPlan{
+		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp2", Color: "color", Make: "make", Model: "model"},
+		Permit: models.Permit{
+			ResidentID:   models.TestResident.ID,
+			LicensePlate: "txlp2",
+			Color:        "color",
+			Make:         "make",
+			Model:        "model",
+			StartDate:    startDate,
+			EndDate:      startDate.Add(24 * time.Hour),
+			AffectsDays:  true,
+		},
+		PermitLength: 1,
+	}
+
+	createdPermit, err := suite.database.PermitRepo().Create(plan)
+	require.NoError(suite.T(), err)
+	require.NotEmpty(suite.T(), createdPermit.CarID)
+
+	cars, err := suite.database.CarRepo().SelectWhere(models.CarFilter{LicensePlate: util.ToPtr("txlp2")}, storage.Page{})
+	require.NoError(suite.T(), err)
+	require.Len(suite.T(), cars, 1)
+	require.Equal(suite.T(), createdPermit.CarID, cars[0].ID)
+}

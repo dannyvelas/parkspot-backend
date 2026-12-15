@@ -68,17 +68,6 @@ func (s PermitService) GetOne(actor AccessPayload, id int) (models.Permit, error
 	return permit, nil
 }
 
-func (s PermitService) getOne(id int) (models.Permit, error) {
-	permit, err := s.permitRepo.GetOne(id)
-	if errors.Is(err, storage.ErrNotFound) {
-		return models.Permit{}, NotFound{Resource: "permit"}
-	} else if err != nil {
-		return models.Permit{}, err
-	}
-
-	return permit, nil
-}
-
 func (s PermitService) Delete(actor AccessPayload, id int) error {
 	if authz.ScopeFor(actor.Role, authz.Permit, authz.Delete) == authz.None {
 		return Unauthorized{}
@@ -141,14 +130,18 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 		return models.Permit{}, err
 	}
 
-	populatedPermit, err := s.populatePermitCarFields(desiredPermit, *resident.UnlimDays)
+	plan, err := s.buildPermitCreationPlan(desiredPermit, permitLength, *resident.UnlimDays)
 	if err != nil {
 		return models.Permit{}, err
 	}
+	plan.Permit.AffectsDays = plan.Permit.ExceptionReason == "" && !*resident.UnlimDays
 
-	populatedPermit.AffectsDays = populatedPermit.ExceptionReason == "" && !*resident.UnlimDays
-	createdPermit, err := s.create(populatedPermit)
-	if err != nil {
+	createdPermit, err := s.permitRepo.Create(plan)
+	if errors.Is(err, storage.ErrReferenceNotFound) {
+		return models.Permit{}, ResidentForPermitDNE{}
+	} else if errors.Is(err, storage.ErrAlreadyExists) {
+		return models.Permit{}, AlreadyExists{Resource: "a car with this licensePlate " + plan.NewCar.LicensePlate}
+	} else if err != nil {
 		return models.Permit{}, fmt.Errorf("error creating permit in permitservice: %w", err)
 	}
 
@@ -186,44 +179,50 @@ func (s PermitService) Update(actor AccessPayload, patch models.PermitPatch) (mo
 }
 
 // helpers
-func (s PermitService) populatePermitCarFields(p models.Permit, residentUnlimDays bool) (models.Permit, error) {
+func (s PermitService) getOne(id int) (models.Permit, error) {
+	permit, err := s.permitRepo.GetOne(id)
+	if errors.Is(err, storage.ErrNotFound) {
+		return models.Permit{}, NotFound{Resource: "permit"}
+	} else if err != nil {
+		return models.Permit{}, err
+	}
+
+	return permit, nil
+}
+
+func (s PermitService) buildPermitCreationPlan(p models.Permit, permitLength int, residentUnlimDays bool) (storage.PermitCreationPlan, error) {
 	associatedCar, err := s.findCar(p)
 	var notFound NotFound
 	if !errors.As(err, &notFound) && err != nil {
-		return models.Permit{}, err
+		return storage.PermitCreationPlan{}, err
 	}
 
 	if errors.As(err, &notFound) {
 		if p.CarID != "" {
 			// the caller asked for a specific, pre-existing car that doesn't exist:
 			// this is an error, not a signal to create a new car
-			return models.Permit{}, CarForPermitDNE{}
+			return storage.PermitCreationPlan{}, CarForPermitDNE{}
 		}
 
 		// otherwise, we will create a new car for this permit
 		desiredCar := models.Car{ResidentID: p.ResidentID, LicensePlate: p.LicensePlate, Color: p.Color, Make: p.Make, Model: p.Model}
-		createdCar, err := s.carService.create(desiredCar)
-		if err != nil {
-			return models.Permit{}, fmt.Errorf("error creating car: %w", err)
+		if err := createCarValidator(desiredCar); err != nil {
+			return storage.PermitCreationPlan{}, err
 		}
 
-		// record the carID that was used to create this car
-		retPermit := p
-		retPermit.CarID = createdCar.ID
-		return retPermit, nil
+		return storage.PermitCreationPlan{NewCar: &desiredCar, Permit: p, PermitLength: permitLength}, nil
 	}
 
 	// we found a car that already exists like this in the database, lets use that one
 	if err := s.validateCar(p, associatedCar, residentUnlimDays); err != nil {
-		return models.Permit{}, err
+		return storage.PermitCreationPlan{}, err
 	}
 	// get a snapshot of car and save it into the permit
-	p.CarID = associatedCar.ID
 	p.LicensePlate = associatedCar.LicensePlate
 	p.Color = associatedCar.Color
 	p.Make = associatedCar.Make
 	p.Model = associatedCar.Model
-	return p, nil
+	return storage.PermitCreationPlan{ExistingCarID: associatedCar.ID, Permit: p, PermitLength: permitLength}, nil
 }
 
 func (s PermitService) findCar(p models.Permit) (models.Car, error) {
@@ -327,31 +326,4 @@ func (s PermitService) validateDates(desiredPermit models.Permit) error {
 	}
 
 	return nil
-}
-
-func (s PermitService) create(desiredPermit models.Permit) (models.Permit, error) {
-	permitLength := util.GetAmtDays(desiredPermit.StartDate, desiredPermit.EndDate)
-	if desiredPermit.AffectsDays {
-		err := s.residentRepo.AddToAmtParkingDaysUsed(desiredPermit.ResidentID, permitLength)
-		if err != nil {
-			return models.Permit{}, fmt.Errorf("error adding to amt parking days used in residentRepo: %w", err)
-		}
-
-		err = s.carService.carRepo.AddToAmtParkingDaysUsed(desiredPermit.CarID, permitLength)
-		if err != nil {
-			return models.Permit{}, fmt.Errorf("error adding to amt parking days used in carRepo: %w", err)
-		}
-	}
-
-	permitID, err := s.permitRepo.Create(desiredPermit)
-	if err != nil {
-		return models.Permit{}, fmt.Errorf("error create new permit in permitRepo: %w", err)
-	}
-
-	newPermit, err := s.permitRepo.GetOne(permitID)
-	if err != nil {
-		return models.Permit{}, fmt.Errorf("error getting permit after having created it in permitRepo: %w", err)
-	}
-
-	return newPermit, nil
 }
