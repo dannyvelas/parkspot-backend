@@ -75,7 +75,7 @@ func (s VisitorService) Create(actor AccessPayload, desiredVisitor models.Visito
 		}
 	}
 
-	if err := createVisitorValidator.run(desiredVisitor); err != nil {
+	if err := createVisitorValidator(desiredVisitor); err != nil {
 		return models.Visitor{}, err
 	}
 
