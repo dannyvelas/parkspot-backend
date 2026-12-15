@@ -96,8 +96,7 @@ func (s ResidentService) update(patch models.ResidentPatch) (models.Resident, er
 		patch.Password = util.ToPtr(string(hashBytes))
 	}
 
-	err := s.residentRepo.Update(patch)
-	if errors.Is(err, storage.ErrNotFound) {
+	if err := s.residentRepo.Update(patch); errors.Is(err, storage.ErrNotFound) {
 		return models.Resident{}, NotFound{Resource: "resident"}
 	} else if err != nil {
 		return models.Resident{}, fmt.Errorf("residentService.Update: Error updating resident: %w", err)
