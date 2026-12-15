@@ -97,40 +97,43 @@ func (permitRepo PermitRepo) GetOne(id int) (models.Permit, error) {
 	return permit.toModels(), nil
 }
 
-func (permitRepo PermitRepo) Create(desiredPermit models.Permit) (int, error) {
-	// see whether exceptionReason is empty and convert appropriately
-	nullableReason := sql.NullString{}
-	if desiredPermit.ExceptionReason != "" {
-		nullableReason = sql.NullString{String: desiredPermit.ExceptionReason, Valid: true}
-	}
-
-	query, args, err := stmtBuilder.
-		Insert("permit").
-		SetMap(squirrel.Eq{
-			"resident_id":      desiredPermit.ResidentID,
-			"car_id":           desiredPermit.CarID,
-			"license_plate":    desiredPermit.LicensePlate,
-			"color":            desiredPermit.Color,
-			"make":             desiredPermit.Make,
-			"model":            desiredPermit.Model,
-			"start_ts":         desiredPermit.StartDate.Unix(),
-			"end_ts":           desiredPermit.EndDate.Unix(),
-			"request_ts":       time.Now().Unix(),
-			"affects_days":     desiredPermit.AffectsDays,
-			"exception_reason": nullableReason,
-		}).
-		Suffix("RETURNING permit.id").
-		ToSql()
+func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Permit, error) {
+	tx, err := permitRepo.driver.Beginx()
 	if err != nil {
-		return 0, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
+		return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	permit := plan.Permit
+	if plan.NewCar != nil {
+		carID, err := insertCarInTx(tx, *plan.NewCar)
+		if err != nil {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", err)
+		}
+		permit.CarID = carID
+	} else {
+		permit.CarID = plan.ExistingCarID
 	}
 
-	var permitID int
-	if err := permitRepo.driver.Get(&permitID, query, args...); err != nil {
-		return 0, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
+	if permit.AffectsDays {
+		if _, err := tx.Exec("UPDATE resident SET amt_parking_days_used = amt_parking_days_used + $1 WHERE id = $2", plan.PermitLength, permit.ResidentID); err != nil {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
+		}
+		if _, err := tx.Exec("UPDATE car SET amt_parking_days_used = amt_parking_days_used + $1 WHERE id = $2", plan.PermitLength, permit.CarID); err != nil {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
+		}
 	}
 
-	return permitID, nil
+	newPermit, err := insertPermitInTx(tx, permit)
+	if err != nil {
+		return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
+	}
+
+	return newPermit, nil
 }
 
 func (permitRepo PermitRepo) Delete(id int) error {
@@ -176,6 +179,71 @@ func (permitRepo PermitRepo) Update(patch models.PermitPatch) error {
 	}
 
 	return nil
+}
+
+func insertCarInTx(tx *sqlx.Tx, desiredCar models.Car) (string, error) {
+	updateMap := make(squirrel.Eq)
+	if desiredCar.ID != "" {
+		updateMap["id"] = desiredCar.ID
+	}
+	updateMap["resident_id"] = desiredCar.ResidentID
+	updateMap["license_plate"] = desiredCar.LicensePlate
+	updateMap["color"] = desiredCar.Color
+	updateMap["make"] = desiredCar.Make
+	updateMap["model"] = desiredCar.Model
+
+	query, args, err := stmtBuilder.Insert("car").SetMap(updateMap).Suffix("RETURNING id").ToSql()
+	if err != nil {
+		return "", fmt.Errorf("insertCarInTx: %w: %v", storage.ErrDBBuildingQuery, err)
+	}
+
+	var id string
+	if err := tx.Get(&id, query, args...); err != nil {
+		if translated, ok := asConstraintViolation(err); ok {
+			return "", fmt.Errorf("insertCarInTx: %w", translated)
+		}
+		return "", fmt.Errorf("insertCarInTx: %w: %v", storage.ErrDBExec, err)
+	}
+
+	return id, nil
+}
+
+func insertPermitInTx(tx *sqlx.Tx, desiredPermit models.Permit) (models.Permit, error) {
+	nullableReason := sql.NullString{}
+	if desiredPermit.ExceptionReason != "" {
+		nullableReason = sql.NullString{String: desiredPermit.ExceptionReason, Valid: true}
+	}
+
+	query, args, err := stmtBuilder.
+		Insert("permit").
+		SetMap(squirrel.Eq{
+			"resident_id":      desiredPermit.ResidentID,
+			"car_id":           desiredPermit.CarID,
+			"license_plate":    desiredPermit.LicensePlate,
+			"color":            desiredPermit.Color,
+			"make":             desiredPermit.Make,
+			"model":            desiredPermit.Model,
+			"start_ts":         desiredPermit.StartDate.Unix(),
+			"end_ts":           desiredPermit.EndDate.Unix(),
+			"request_ts":       time.Now().Unix(),
+			"affects_days":     desiredPermit.AffectsDays,
+			"exception_reason": nullableReason,
+		}).
+		Suffix("RETURNING id AS permit_id, resident_id, car_id, license_plate, color, make, model, start_ts, end_ts, request_ts, affects_days, exception_reason").
+		ToSql()
+	if err != nil {
+		return models.Permit{}, fmt.Errorf("insertPermitInTx: %w: %v", storage.ErrDBBuildingQuery, err)
+	}
+
+	row := permit{}
+	if err := tx.Get(&row, query, args...); err != nil {
+		if translated, ok := asConstraintViolation(err); ok {
+			return models.Permit{}, fmt.Errorf("insertPermitInTx: %w", translated)
+		}
+		return models.Permit{}, fmt.Errorf("insertPermitInTx: %w: %v", storage.ErrDBExec, err)
+	}
+
+	return row.toModels(), nil
 }
 
 func applyPermitFilter(selector squirrel.SelectBuilder, f models.PermitFilter) (squirrel.SelectBuilder, error) {
