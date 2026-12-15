@@ -118,6 +118,9 @@ func (carRepo CarRepo) Create(desiredCar models.Car) (string, error) {
 
 	var id string
 	if err := carRepo.driver.Get(&id, query, args...); err != nil {
+		if translated, ok := asConstraintViolation(err); ok {
+			return "", fmt.Errorf("car_repo.Create: %w", translated)
+		}
 		return "", fmt.Errorf("car_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 

@@ -29,7 +29,7 @@ func NewApp(c config.Config, database storage.Database) (App, error) {
 	}
 	authService := NewAuthService(jwtService, adminService, residentService, mailerService)
 	visitorService := NewVisitorService(database.VisitorRepo())
-	carService := NewCarService(database.CarRepo(), database.ResidentRepo())
+	carService := NewCarService(database.CarRepo())
 	permitService := NewPermitService(database.PermitRepo(), database.ResidentRepo(), carService)
 
 	return App{

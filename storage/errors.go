@@ -7,7 +7,9 @@ import (
 )
 
 var (
-	ErrNotFound = errs.NewSentinel("ErrNotFound", "not found")
+	ErrNotFound          = errs.NewSentinel("ErrNotFound", "not found")
+	ErrReferenceNotFound = errs.NewSentinel("ErrReferenceNotFound", "referenced row not found")
+	ErrAlreadyExists     = errs.NewSentinel("ErrAlreadyExists", "already exists")
 
 	ErrDBConnecting      = errs.NewSentinel("ErrDBConnecting", "error connecting to database")
 	ErrDBQuery           = errs.NewSentinel("ErrDBQuery", "error querying database")
@@ -23,4 +25,12 @@ var (
 
 func NewNotFound(resource string) error {
 	return fmt.Errorf("%s %w", resource, ErrNotFound)
+}
+
+func NewReferenceNotFound(constraint string) error {
+	return fmt.Errorf("%s %w", constraint, ErrReferenceNotFound)
+}
+
+func NewAlreadyExists(constraint string) error {
+	return fmt.Errorf("%s %w", constraint, ErrAlreadyExists)
 }

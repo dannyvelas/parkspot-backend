@@ -11,14 +11,12 @@ import (
 )
 
 type CarService struct {
-	carRepo      storage.CarRepo
-	residentRepo storage.ResidentRepo
+	carRepo storage.CarRepo
 }
 
-func NewCarService(carRepo storage.CarRepo, residentRepo storage.ResidentRepo) CarService {
+func NewCarService(carRepo storage.CarRepo) CarService {
 	return CarService{
-		carRepo:      carRepo,
-		residentRepo: residentRepo,
+		carRepo: carRepo,
 	}
 }
 
@@ -175,11 +173,6 @@ func (s CarService) create(desiredCar models.Car) (models.Car, error) {
 	if err := createCarValidator(desiredCar); err != nil {
 		return models.Car{}, err
 	}
-	if residents, err := s.residentRepo.SelectWhere(models.ResidentFilter{ID: util.ToPtr(desiredCar.ResidentID)}, storage.Page{}); err != nil {
-		return models.Car{}, fmt.Errorf("carService.Create: error getting resident by id: %w", err)
-	} else if len(residents) == 0 {
-		return models.Car{}, ResidentForCarDNE{}
-	}
 	if desiredCar.ID != "" {
 		var notFound NotFound
 		if _, err := s.getOne(desiredCar.ID); err == nil {
@@ -189,14 +182,12 @@ func (s CarService) create(desiredCar models.Car) (models.Car, error) {
 		}
 	}
 
-	if cars, err := s.carRepo.SelectWhere(models.CarFilter{LicensePlate: util.ToPtr(desiredCar.LicensePlate)}, storage.Page{}); err != nil {
-		return models.Car{}, fmt.Errorf("carService.createCar error getting car by licensePlate: %w", err)
-	} else if len(cars) != 0 {
-		return models.Car{}, AlreadyExists{Resource: "a car with this licensePlate " + desiredCar.LicensePlate}
-	}
-
 	carID, err := s.carRepo.Create(desiredCar)
-	if err != nil {
+	if errors.Is(err, storage.ErrReferenceNotFound) {
+		return models.Car{}, ResidentForCarDNE{}
+	} else if errors.Is(err, storage.ErrAlreadyExists) {
+		return models.Car{}, AlreadyExists{Resource: "a car with this licensePlate " + desiredCar.LicensePlate}
+	} else if err != nil {
 		return models.Car{}, fmt.Errorf("error creating car with carRepo: %w", err)
 	}
 

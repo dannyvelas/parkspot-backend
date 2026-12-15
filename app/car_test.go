@@ -47,7 +47,7 @@ func (suite *carTestSuite) SetupSuite() {
 		suite.T().Fatalf("tearing down because failed to create resident: %v", err)
 	}
 
-	suite.carService = NewCarService(database.CarRepo(), database.ResidentRepo())
+	suite.carService = NewCarService(database.CarRepo())
 }
 
 func (suite *carTestSuite) TearDownSuite() {

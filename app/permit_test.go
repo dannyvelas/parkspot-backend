@@ -42,7 +42,7 @@ func (suite *permitTestSuite) SetupSuite() {
 	suite.database = database
 
 	// service dependency
-	carService := NewCarService(database.CarRepo(), database.ResidentRepo())
+	carService := NewCarService(database.CarRepo())
 	suite.residentService = NewResidentService(database.ResidentRepo())
 	suite.permitService = NewPermitService(database.PermitRepo(), database.ResidentRepo(), carService)
 
