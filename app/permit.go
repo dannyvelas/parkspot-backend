@@ -73,7 +73,7 @@ func (s PermitService) Delete(actor AccessPayload, id int) error {
 		return Unauthorized{}
 	}
 
-	permit, err := s.permitRepo.GetOne(id)
+	permit, err := s.getOne(id)
 	if err != nil {
 		return err
 	}
