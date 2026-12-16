@@ -57,6 +57,38 @@ func (suite *residentTestSuite) TestCreate_ResidentDuplicateEmail_Negative() {
 	suite.Contains(got.Resource, "email") // assert bad request happened bc of email
 }
 
+func (suite *residentTestSuite) TestCreate_ResidentDuplicateID_Negative() {
+	resident1 := models.Resident{
+		ID:        "B0000000",
+		FirstName: "first",
+		LastName:  "resident",
+		Phone:     "123456789",
+		Email:     "email1@example.com",
+		Password:  "password",
+		UnlimDays: util.ToPtr(false),
+	}
+	residentSameID := models.Resident{
+		ID:        "B0000000",
+		FirstName: "second",
+		LastName:  "resident",
+		Phone:     "123456789",
+		Email:     "email2@example.com",
+		Password:  "password",
+		UnlimDays: util.ToPtr(false),
+	}
+
+	_, err := suite.residentService.Create(testActor, resident1)
+	require.NoError(suite.T(), err, "error creating resident when setting up test")
+
+	_, err = suite.residentService.Create(testActor, residentSameID)
+	require.NotNil(suite.T(), err, "successfully created resident with duplicate ID when it shouldn't have")
+
+	var got AlreadyExists
+	require.ErrorAs(suite.T(), err, &got, "unexpected error: %v", err)
+
+	suite.Contains(got.Resource, "ID") // assert bad request happened bc of id
+}
+
 func (suite *residentTestSuite) TestEdit_Resident_Positive() {
 	residentToEdit := models.Resident{
 		ID:        "B0000000",
