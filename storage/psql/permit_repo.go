@@ -106,7 +106,7 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 
 	permit := plan.Permit
 	if plan.NewCar != nil {
-		carID, err := insertCarInTx(tx, *plan.NewCar)
+		carID, err := insertCar(tx, *plan.NewCar)
 		if err != nil {
 			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", err)
 		}
@@ -179,33 +179,6 @@ func (permitRepo PermitRepo) Update(patch models.PermitPatch) error {
 	}
 
 	return nil
-}
-
-func insertCarInTx(tx *sqlx.Tx, desiredCar models.Car) (string, error) {
-	updateMap := make(squirrel.Eq)
-	if desiredCar.ID != "" {
-		updateMap["id"] = desiredCar.ID
-	}
-	updateMap["resident_id"] = desiredCar.ResidentID
-	updateMap["license_plate"] = desiredCar.LicensePlate
-	updateMap["color"] = desiredCar.Color
-	updateMap["make"] = desiredCar.Make
-	updateMap["model"] = desiredCar.Model
-
-	query, args, err := stmtBuilder.Insert("car").SetMap(updateMap).Suffix("RETURNING id").ToSql()
-	if err != nil {
-		return "", fmt.Errorf("insertCarInTx: %w: %v", storage.ErrDBBuildingQuery, err)
-	}
-
-	var id string
-	if err := tx.Get(&id, query, args...); err != nil {
-		if translated, ok := asConstraintViolation(err); ok {
-			return "", fmt.Errorf("insertCarInTx: %w", translated)
-		}
-		return "", fmt.Errorf("insertCarInTx: %w: %v", storage.ErrDBExec, err)
-	}
-
-	return id, nil
 }
 
 func insertPermitInTx(tx *sqlx.Tx, desiredPermit models.Permit) (models.Permit, error) {
