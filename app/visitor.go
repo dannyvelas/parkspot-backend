@@ -80,7 +80,9 @@ func (s VisitorService) Create(actor AccessPayload, desiredVisitor models.Visito
 	}
 
 	visitorID, err := s.visitorRepo.Create(desiredVisitor)
-	if err != nil {
+	if errors.Is(err, storage.ErrReferenceNotFound) {
+		return models.Visitor{}, ResidentForVisitorDNE{}
+	} else if err != nil {
 		return models.Visitor{}, fmt.Errorf("error creating visitor in visitor repo: %w", err)
 	}
 
