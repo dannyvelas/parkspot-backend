@@ -140,6 +140,20 @@ func (suite *carTestSuite) TestEdit_Car_Positive() {
 	}
 }
 
+func (suite *carTestSuite) TestEdit_CarRepeatLP_Negative() {
+	carA, err := suite.carService.Create(testActor, models.NewCar("", models.TestResident.ID, "lpA", "color", "make", "model", 0))
+	require.NoError(suite.T(), err)
+
+	carB, err := suite.carService.Create(testActor, models.NewCar("", models.TestResident.ID, "lpB", "color", "make", "model", 0))
+	require.NoError(suite.T(), err)
+
+	_, err = suite.carService.Update(testActor, models.CarPatch{ID: carB.ID, LicensePlate: util.ToPtr(carA.LicensePlate)})
+	require.NotNil(suite.T(), err, "error when updating car to a duplicate LP was not nil but it should have been")
+
+	var got AlreadyExists
+	require.ErrorAs(suite.T(), err, &got, "error is expected to be one of already exists")
+}
+
 func (suite *carTestSuite) TestCreate_CarRepeatLP_Negative() {
 	prevExistingCar := models.NewCar("", models.TestResident.ID, "lp1", "color", "make", "model", 0)
 	if _, err := suite.carService.Create(testActor, prevExistingCar); err != nil {
