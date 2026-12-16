@@ -101,30 +101,7 @@ func (carRepo CarRepo) SelectCountWhere(carFilter models.CarFilter) (int, error)
 }
 
 func (carRepo CarRepo) Create(desiredCar models.Car) (string, error) {
-	updateMap := make(squirrel.Eq)
-	if desiredCar.ID != "" {
-		updateMap["id"] = desiredCar.ID
-	}
-	updateMap["resident_id"] = desiredCar.ResidentID
-	updateMap["license_plate"] = desiredCar.LicensePlate
-	updateMap["color"] = desiredCar.Color
-	updateMap["make"] = desiredCar.Make
-	updateMap["model"] = desiredCar.Model
-
-	query, args, err := stmtBuilder.Insert("car").SetMap(updateMap).Suffix("RETURNING id").ToSql()
-	if err != nil {
-		return "", fmt.Errorf("car_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
-	}
-
-	var id string
-	if err := carRepo.driver.Get(&id, query, args...); err != nil {
-		if translated, ok := asConstraintViolation(err); ok {
-			return "", fmt.Errorf("car_repo.Create: %w", translated)
-		}
-		return "", fmt.Errorf("car_repo.Create: %w: %v", storage.ErrDBExec, err)
-	}
-
-	return id, nil
+	return insertCar(carRepo.driver, desiredCar)
 }
 
 func (carRepo CarRepo) AddToAmtParkingDaysUsed(id string, days int) error {
@@ -179,6 +156,33 @@ func (carRepo CarRepo) Delete(id string) error {
 	}
 
 	return nil
+}
+
+func insertCar(g sqlGetter, desiredCar models.Car) (string, error) {
+	updateMap := make(squirrel.Eq)
+	if desiredCar.ID != "" {
+		updateMap["id"] = desiredCar.ID
+	}
+	updateMap["resident_id"] = desiredCar.ResidentID
+	updateMap["license_plate"] = desiredCar.LicensePlate
+	updateMap["color"] = desiredCar.Color
+	updateMap["make"] = desiredCar.Make
+	updateMap["model"] = desiredCar.Model
+
+	query, args, err := stmtBuilder.Insert("car").SetMap(updateMap).Suffix("RETURNING id").ToSql()
+	if err != nil {
+		return "", fmt.Errorf("insertCar: %w: %v", storage.ErrDBBuildingQuery, err)
+	}
+
+	var id string
+	if err := g.Get(&id, query, args...); err != nil {
+		if translated, ok := asConstraintViolation(err); ok {
+			return "", fmt.Errorf("insertCar: %w", translated)
+		}
+		return "", fmt.Errorf("insertCar: %w: %v", storage.ErrDBExec, err)
+	}
+
+	return id, nil
 }
 
 func applyCarFilter(selector squirrel.SelectBuilder, f models.CarFilter) squirrel.SelectBuilder {
