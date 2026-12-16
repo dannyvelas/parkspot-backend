@@ -142,6 +142,9 @@ func (carRepo CarRepo) Update(patch models.CarPatch) error {
 	}
 
 	if _, err = carRepo.driver.Exec(query, args...); err != nil {
+		if translated, ok := asConstraintViolation(err); ok {
+			return fmt.Errorf("car_repo.Update: %w", translated)
+		}
 		return fmt.Errorf("car_repo.Update: %w: %v", storage.ErrDBExec, err)
 	}
 

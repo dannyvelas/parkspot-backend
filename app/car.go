@@ -125,19 +125,13 @@ func (s CarService) Update(actor AccessPayload, patch models.CarPatch) (models.C
 		return models.Car{}, err
 	}
 
-	// if license plate is being updated to a new one, make sure it's unique
-	if patch.LicensePlate != nil && *patch.LicensePlate != "" {
-		if cars, err := s.carRepo.SelectWhere(models.CarFilter{LicensePlate: patch.LicensePlate}, storage.Page{}); err != nil {
-			return models.Car{}, fmt.Errorf("car_service.update error getting car by license plate: %w", err)
-		} else if len(cars) != 0 && cars[0].ID != patch.ID {
-			// it's possible that the car we found with the same licensePlate in the database is the car we're currently updating
-			// in this case, don't raise an error
-			return models.Car{}, AlreadyExists{Resource: "a car with this licensePlate " + *patch.LicensePlate}
-		}
-	}
-
 	if err := s.carRepo.Update(patch); errors.Is(err, storage.ErrNotFound) {
 		return models.Car{}, NotFound{Resource: "car"}
+	} else if errors.Is(err, storage.ErrAlreadyExists) {
+		if patch.LicensePlate != nil {
+			return models.Car{}, AlreadyExists{Resource: "a car with this licensePlate " + *patch.LicensePlate}
+		}
+		return models.Car{}, AlreadyExists{Resource: "a car"}
 	} else if err != nil {
 		return models.Car{}, fmt.Errorf("error updating car from carRepo: %w", err)
 	}
