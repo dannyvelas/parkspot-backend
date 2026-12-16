@@ -66,8 +66,10 @@ func (residentRepoMock *ResidentRepoMock) IncrementTokenVersion(id string) error
 }
 
 func (residentRepoMock *ResidentRepoMock) Create(resident models.Resident) error {
-	if i := util.Find(residentRepoMock.residents, func(r models.Resident) bool { return r.ID == resident.ID }); i >= 0 {
-		return NewAlreadyExists("resident id")
+	if i := util.Find(residentRepoMock.residents, func(r models.Resident) bool {
+		return r.ID == resident.ID || r.Email == resident.Email
+	}); i >= 0 {
+		return NewAlreadyExists("resident id or email")
 	}
 
 	// cast *resident.UnlimDays to bool
