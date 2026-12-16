@@ -78,27 +78,7 @@ func (s PermitService) Delete(actor AccessPayload, id int) error {
 		return err
 	}
 
-	if err = s.permitRepo.Delete(id); err != nil {
-		return err
-	}
-
-	permitLength := int(permit.EndDate.Sub(permit.StartDate).Hours() / 24)
-	if permit.AffectsDays {
-		err = s.residentRepo.AddToAmtParkingDaysUsed(permit.ResidentID, -permitLength)
-		if err != nil {
-			return fmt.Errorf("error subtracting amtParkingDaysUsed in residentRepo: %w", err)
-		}
-
-		err = s.carService.carRepo.AddToAmtParkingDaysUsed(permit.CarID, -permitLength)
-		if err != nil && !errors.Is(err, storage.ErrNotFound) {
-			return fmt.Errorf("error subtracting amtParkingDaysUsed in carRepo: %w", err)
-		}
-		// purposely not returning error if error.Is(err, storage.ErrNotFound)
-		// its possible that the car with id of permit.CarID was deleted and no longer exists.
-		// unlike a resident deletion, a car deletion does not cascade delete its permits
-	}
-
-	return nil
+	return s.permitRepo.Delete(permit)
 }
 
 func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) (models.Permit, error) {

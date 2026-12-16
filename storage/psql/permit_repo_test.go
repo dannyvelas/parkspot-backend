@@ -104,3 +104,47 @@ func (suite *permitRepoTestSuite) TestCreate_CommitsOnSuccess() {
 	require.Len(suite.T(), cars, 1)
 	require.Equal(suite.T(), createdPermit.CarID, cars[0].ID)
 }
+
+func (suite *permitRepoTestSuite) TestDelete_SubtractsResidentAndCarDaysAndRemovesPermit() {
+	startDate := time.Now()
+	plan := storage.PermitCreationPlan{
+		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp3", Color: "color", Make: "make", Model: "model"},
+		Permit: models.Permit{
+			ResidentID:   models.TestResident.ID,
+			LicensePlate: "txlp3",
+			Color:        "color",
+			Make:         "make",
+			Model:        "model",
+			StartDate:    startDate,
+			EndDate:      startDate.Add(72 * time.Hour),
+			AffectsDays:  true,
+		},
+		PermitLength: 3,
+	}
+
+	createdPermit, err := suite.database.PermitRepo().Create(plan)
+	require.NoError(suite.T(), err)
+
+	residentBefore, err := suite.database.ResidentRepo().GetOne(models.TestResident.ID)
+	require.NoError(suite.T(), err)
+	carBefore, err := suite.database.CarRepo().GetOne(createdPermit.CarID)
+	require.NoError(suite.T(), err)
+
+	require.NoError(suite.T(), suite.database.PermitRepo().Delete(createdPermit))
+
+	_, err = suite.database.PermitRepo().GetOne(createdPermit.ID)
+	require.ErrorIs(suite.T(), err, storage.ErrNotFound)
+
+	residentAfter, err := suite.database.ResidentRepo().GetOne(models.TestResident.ID)
+	require.NoError(suite.T(), err)
+	require.Equal(suite.T(), *residentBefore.AmtParkingDaysUsed-3, *residentAfter.AmtParkingDaysUsed)
+
+	carAfter, err := suite.database.CarRepo().GetOne(createdPermit.CarID)
+	require.NoError(suite.T(), err)
+	require.Equal(suite.T(), *carBefore.AmtParkingDaysUsed-3, *carAfter.AmtParkingDaysUsed)
+}
+
+func (suite *permitRepoTestSuite) TestDelete_NonexistentPermit_ReturnsNotFound() {
+	err := suite.database.PermitRepo().Delete(models.Permit{ID: 999999})
+	require.ErrorIs(suite.T(), err, storage.ErrNotFound)
+}
