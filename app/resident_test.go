@@ -54,7 +54,7 @@ func (suite *residentTestSuite) TestCreate_ResidentDuplicateEmail_Negative() {
 	var got AlreadyExists
 	require.ErrorAs(suite.T(), err, &got, "unexpected error: %v", err)
 
-	suite.Contains(got.Resource, "email") // assert bad request happened bc of email
+	suite.Contains(got.Resource, "ID or email")
 }
 
 func (suite *residentTestSuite) TestCreate_ResidentDuplicateID_Negative() {
@@ -86,7 +86,7 @@ func (suite *residentTestSuite) TestCreate_ResidentDuplicateID_Negative() {
 	var got AlreadyExists
 	require.ErrorAs(suite.T(), err, &got, "unexpected error: %v", err)
 
-	suite.Contains(got.Resource, "ID") // assert bad request happened bc of id
+	suite.Contains(got.Resource, "ID or email")
 }
 
 func (suite *residentTestSuite) TestEdit_Resident_Positive() {
