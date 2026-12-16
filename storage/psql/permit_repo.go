@@ -136,10 +136,14 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 	return newPermit, nil
 }
 
-func (permitRepo PermitRepo) Delete(id int) error {
-	const query = `DELETE FROM permit WHERE id = $1`
+func (permitRepo PermitRepo) Delete(permit models.Permit) error {
+	tx, err := permitRepo.driver.Beginx()
+	if err != nil {
+		return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBExec, err)
+	}
+	defer func() { _ = tx.Rollback() }()
 
-	res, err := permitRepo.driver.Exec(query, id)
+	res, err := tx.Exec("DELETE FROM permit WHERE id = $1", permit.ID)
 	if err != nil {
 		return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBExec, err)
 	}
@@ -148,6 +152,20 @@ func (permitRepo PermitRepo) Delete(id int) error {
 		return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBGetRowsAffected, err)
 	} else if rowsAffected == 0 {
 		return fmt.Errorf("permit_repo.Delete: %w", storage.NewNotFound("permit"))
+	}
+
+	if permit.AffectsDays {
+		permitLength := int(permit.EndDate.Sub(permit.StartDate).Hours() / 24)
+		if _, err := tx.Exec("UPDATE resident SET amt_parking_days_used = amt_parking_days_used - $1 WHERE id = $2", permitLength, permit.ResidentID); err != nil {
+			return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBExec, err)
+		}
+		if _, err := tx.Exec("UPDATE car SET amt_parking_days_used = amt_parking_days_used - $1 WHERE id = $2", permitLength, permit.CarID); err != nil {
+			return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBExec, err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBExec, err)
 	}
 
 	return nil
