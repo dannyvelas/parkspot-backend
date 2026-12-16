@@ -131,12 +131,6 @@ func (s ResidentService) Create(actor AccessPayload, desiredRes models.Resident)
 		return models.Resident{}, err
 	}
 
-	if residents, err := s.residentRepo.SelectWhere(models.ResidentFilter{ID: util.ToPtr(desiredRes.ID)}, storage.Page{}); err != nil {
-		return models.Resident{}, fmt.Errorf("resident_service.createResident: error getting resident by id: %w", err)
-	} else if len(residents) != 0 {
-		return models.Resident{}, AlreadyExists{Resource: "a resident with ID: " + desiredRes.ID}
-	}
-
 	if residents, err := s.residentRepo.SelectWhere(models.ResidentFilter{Email: util.ToPtr(desiredRes.Email)}, storage.Page{}); err != nil {
 		return models.Resident{}, fmt.Errorf("resident_service.createResident error getting resident by email: %w", err)
 	} else if len(residents) != 0 {
@@ -150,8 +144,9 @@ func (s ResidentService) Create(actor AccessPayload, desiredRes models.Resident)
 	hashString := string(hashBytes)
 
 	desiredRes.Password = hashString
-	err = s.residentRepo.Create(desiredRes)
-	if err != nil {
+	if err := s.residentRepo.Create(desiredRes); errors.Is(err, storage.ErrAlreadyExists) {
+		return models.Resident{}, AlreadyExists{Resource: "a resident with ID: " + desiredRes.ID}
+	} else if err != nil {
 		return models.Resident{}, fmt.Errorf("resident_service.createResident: Error querying residentRepo: %w", err)
 	}
 

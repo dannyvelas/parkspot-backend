@@ -134,6 +134,9 @@ func (residentRepo ResidentRepo) Create(resident models.Resident) error {
 	}
 
 	if _, err := residentRepo.driver.Exec(query, args...); err != nil {
+		if translated, ok := asConstraintViolation(err); ok {
+			return fmt.Errorf("resident_repo.Create: %w", translated)
+		}
 		return fmt.Errorf("resident_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 
