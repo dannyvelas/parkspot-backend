@@ -99,6 +99,9 @@ func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (string, er
 
 	var visitorID string
 	if err := visitorRepo.driver.Get(&visitorID, query, args...); err != nil {
+		if translated, ok := asConstraintViolation(err); ok {
+			return "", fmt.Errorf("visitor_repo.Create: %w", translated)
+		}
 		return "", fmt.Errorf("visitor_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 
