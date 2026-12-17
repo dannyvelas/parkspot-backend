@@ -139,11 +139,8 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 	createdPermit, err := s.permitRepo.Create(plan)
 	if errors.Is(err, storage.ErrReferenceNotFound) {
 		return models.Permit{}, ResidentForPermitDNE{}
-	} else if errors.Is(err, storage.ErrAlreadyExists) {
-		if plan.NewCar != nil {
-			return models.Permit{}, AlreadyExists{Resource: "a car with this licensePlate " + plan.NewCar.LicensePlate}
-		}
-		return models.Permit{}, AlreadyExists{Resource: "a car"}
+	} else if errors.Is(err, storage.ErrAlreadyExists) && plan.NewCar != nil {
+		return models.Permit{}, AlreadyExists{Resource: "a car with this licensePlate " + plan.NewCar.LicensePlate}
 	} else if err != nil {
 		return models.Permit{}, fmt.Errorf("error creating permit in permitservice: %w", err)
 	}
