@@ -136,14 +136,26 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 	return newPermit, nil
 }
 
-func (permitRepo PermitRepo) Delete(permit models.Permit) error {
+func (permitRepo PermitRepo) Delete(id int) error {
 	tx, err := permitRepo.driver.Beginx()
 	if err != nil {
 		return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBExec, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	res, err := tx.Exec("DELETE FROM permit WHERE id = $1", permit.ID)
+	query, args, err := permitRepo.permitSelect.Where("permit.id = $1", id).ToSql()
+	if err != nil {
+		return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBBuildingQuery, err)
+	}
+
+	row := permit{}
+	if err := tx.Get(&row, query, args...); err == sql.ErrNoRows {
+		return fmt.Errorf("permit_repo.Delete: %w", storage.NewNotFound("permit"))
+	} else if err != nil {
+		return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBQuery, err)
+	}
+
+	res, err := tx.Exec("DELETE FROM permit WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBExec, err)
 	}
@@ -154,6 +166,7 @@ func (permitRepo PermitRepo) Delete(permit models.Permit) error {
 		return fmt.Errorf("permit_repo.Delete: %w", storage.NewNotFound("permit"))
 	}
 
+	permit := row.toModels()
 	if permit.AffectsDays {
 		permitLength := int(permit.EndDate.Sub(permit.StartDate).Hours() / 24)
 		if _, err := tx.Exec("UPDATE resident SET amt_parking_days_used = amt_parking_days_used - $1 WHERE id = $2", permitLength, permit.ResidentID); err != nil {

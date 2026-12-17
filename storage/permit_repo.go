@@ -16,6 +16,6 @@ type PermitRepo interface {
 	SelectCountWhere(permitFilter models.PermitFilter) (int, error)
 	GetOne(id int) (models.Permit, error)
 	Create(plan PermitCreationPlan) (models.Permit, error)
-	Delete(permit models.Permit) error
+	Delete(id int) error
 	Update(patch models.PermitPatch) error
 }

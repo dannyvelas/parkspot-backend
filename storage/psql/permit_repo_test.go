@@ -130,7 +130,7 @@ func (suite *permitRepoTestSuite) TestDelete_SubtractsResidentAndCarDaysAndRemov
 	carBefore, err := suite.database.CarRepo().GetOne(createdPermit.CarID)
 	require.NoError(suite.T(), err)
 
-	require.NoError(suite.T(), suite.database.PermitRepo().Delete(createdPermit))
+	require.NoError(suite.T(), suite.database.PermitRepo().Delete(createdPermit.ID))
 
 	_, err = suite.database.PermitRepo().GetOne(createdPermit.ID)
 	require.ErrorIs(suite.T(), err, storage.ErrNotFound)
@@ -169,7 +169,7 @@ func (suite *permitRepoTestSuite) TestDelete_SucceedsWhenCarAlreadyDeleted() {
 
 	require.NoError(suite.T(), suite.database.CarRepo().Delete(createdPermit.CarID))
 
-	require.NoError(suite.T(), suite.database.PermitRepo().Delete(createdPermit))
+	require.NoError(suite.T(), suite.database.PermitRepo().Delete(createdPermit.ID))
 
 	_, err = suite.database.PermitRepo().GetOne(createdPermit.ID)
 	require.ErrorIs(suite.T(), err, storage.ErrNotFound)
@@ -180,6 +180,6 @@ func (suite *permitRepoTestSuite) TestDelete_SucceedsWhenCarAlreadyDeleted() {
 }
 
 func (suite *permitRepoTestSuite) TestDelete_NonexistentPermit_ReturnsNotFound() {
-	err := suite.database.PermitRepo().Delete(models.Permit{ID: 999999})
+	err := suite.database.PermitRepo().Delete(999999)
 	require.ErrorIs(suite.T(), err, storage.ErrNotFound)
 }

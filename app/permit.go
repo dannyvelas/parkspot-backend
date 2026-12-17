@@ -73,12 +73,13 @@ func (s PermitService) Delete(actor AccessPayload, id int) error {
 		return Unauthorized{}
 	}
 
-	permit, err := s.getOne(id)
-	if err != nil {
+	if err := s.permitRepo.Delete(id); errors.Is(err, storage.ErrNotFound) {
+		return NotFound{Resource: "permit"}
+	} else if err != nil {
 		return err
 	}
 
-	return s.permitRepo.Delete(permit)
+	return nil
 }
 
 func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) (models.Permit, error) {
