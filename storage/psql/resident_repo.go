@@ -191,6 +191,9 @@ func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) error {
 	}
 
 	if _, err := residentRepo.driver.Exec(query, args...); err != nil {
+		if translated, ok := asConstraintViolation(err); ok {
+			return fmt.Errorf("resident_repo.Update: %w", translated)
+		}
 		return fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBExec, err)
 	}
 

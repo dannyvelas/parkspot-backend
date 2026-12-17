@@ -89,6 +89,40 @@ func (suite *residentTestSuite) TestCreate_ResidentDuplicateID_Negative() {
 	suite.Contains(got.Resource, "ID or email")
 }
 
+func (suite *residentTestSuite) TestEdit_ResidentDuplicateEmail_Negative() {
+	residentA := models.Resident{
+		ID:        "B0000000",
+		FirstName: "first",
+		LastName:  "resident",
+		Phone:     "123456789",
+		Email:     "emailA@example.com",
+		Password:  "password",
+		UnlimDays: util.ToPtr(false),
+	}
+	residentB := models.Resident{
+		ID:        "B1111111",
+		FirstName: "second",
+		LastName:  "resident",
+		Phone:     "123456789",
+		Email:     "emailB@example.com",
+		Password:  "password",
+		UnlimDays: util.ToPtr(false),
+	}
+
+	_, err := suite.residentService.Create(testActor, residentA)
+	require.NoError(suite.T(), err, "error creating resident when setting up test")
+	_, err = suite.residentService.Create(testActor, residentB)
+	require.NoError(suite.T(), err, "error creating resident when setting up test")
+
+	_, err = suite.residentService.Update(testActor, models.ResidentPatch{ID: residentB.ID, Email: util.ToPtr(residentA.Email)})
+	require.NotNil(suite.T(), err, "successfully updated resident to a duplicate email when it shouldn't have")
+
+	var got AlreadyExists
+	require.ErrorAs(suite.T(), err, &got, "unexpected error: %v", err)
+
+	suite.Contains(got.Resource, "email")
+}
+
 func (suite *residentTestSuite) TestEdit_Resident_Positive() {
 	residentToEdit := models.Resident{
 		ID:        "B0000000",

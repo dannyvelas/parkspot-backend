@@ -105,6 +105,15 @@ func (residentRepoMock *ResidentRepoMock) Update(patch models.ResidentPatch) err
 	if i < 0 {
 		return NewNotFound("resident")
 	}
+
+	if patch.Email != nil {
+		if j := util.Find(residentRepoMock.residents, func(r models.Resident) bool {
+			return r.Email == *patch.Email && r.ID != patch.ID
+		}); j >= 0 {
+			return NewAlreadyExists("resident email")
+		}
+	}
+
 	resident := &residentRepoMock.residents[i]
 	if patch.FirstName != nil {
 		resident.FirstName = *patch.FirstName

@@ -98,6 +98,11 @@ func (s ResidentService) update(patch models.ResidentPatch) (models.Resident, er
 
 	if err := s.residentRepo.Update(patch); errors.Is(err, storage.ErrNotFound) {
 		return models.Resident{}, NotFound{Resource: "resident"}
+	} else if errors.Is(err, storage.ErrAlreadyExists) {
+		if patch.Email != nil {
+			return models.Resident{}, AlreadyExists{Resource: "a resident with this email: " + *patch.Email}
+		}
+		return models.Resident{}, AlreadyExists{Resource: "a resident"}
 	} else if err != nil {
 		return models.Resident{}, fmt.Errorf("residentService.Update: Error updating resident: %w", err)
 	}
