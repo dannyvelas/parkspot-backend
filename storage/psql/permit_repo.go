@@ -13,39 +13,35 @@ import (
 )
 
 type PermitRepo struct {
-	driver       *sqlx.DB
-	permitSelect squirrel.SelectBuilder
-	countSelect  squirrel.SelectBuilder
-}
-
-var permitColumns = []string{
-	"permit.id",
-	"permit.resident_id",
-	"permit.car_id",
-	"permit.license_plate",
-	"permit.color",
-	"permit.make",
-	"permit.model",
-	"permit.start_ts",
-	"permit.end_ts",
-	"permit.request_ts",
-	"permit.affects_days",
-	"permit.exception_reason",
+	driver        *sqlx.DB
+	permitColumns []string
 }
 
 func NewPermitRepo(driver *sqlx.DB) storage.PermitRepo {
-	permitSelect := stmtBuilder.Select(permitColumns...).From("permit")
-	countSelect := stmtBuilder.Select("count(*)").From("permit")
+	permitColumns := []string{
+		"permit.id",
+		"permit.resident_id",
+		"permit.car_id",
+		"permit.license_plate",
+		"permit.color",
+		"permit.make",
+		"permit.model",
+		"permit.start_ts",
+		"permit.end_ts",
+		"permit.request_ts",
+		"permit.affects_days",
+		"permit.exception_reason",
+	}
 
 	return PermitRepo{
-		driver:       driver,
-		permitSelect: permitSelect,
-		countSelect:  countSelect,
+		driver:        driver,
+		permitColumns: permitColumns,
 	}
 }
 
 func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, page storage.Page) ([]models.Permit, error) {
-	selector, err := applyPermitFilter(permitRepo.permitSelect, permitFilter)
+	permitSelect := stmtBuilder.Select(permitRepo.permitColumns...).From("permit")
+	selector, err := applyPermitFilter(permitSelect, permitFilter)
 	if err != nil {
 		return nil, fmt.Errorf("permit_repo.SelectWhere: %w", err)
 	}
@@ -65,7 +61,7 @@ func (permitRepo PermitRepo) SelectWhere(permitFilter models.PermitFilter, page 
 }
 
 func (permitRepo PermitRepo) SelectCountWhere(permitFilter models.PermitFilter) (int, error) {
-	selector, err := applyPermitFilter(permitRepo.countSelect, permitFilter)
+	selector, err := applyPermitFilter(stmtBuilder.Select("count(*)").From("permit"), permitFilter)
 	if err != nil {
 		return 0, fmt.Errorf("permit_repo.SelectCountWhere: %w", err)
 	}
@@ -84,7 +80,7 @@ func (permitRepo PermitRepo) SelectCountWhere(permitFilter models.PermitFilter) 
 }
 
 func (permitRepo PermitRepo) GetOne(id int) (models.Permit, error) {
-	query, args, err := permitRepo.permitSelect.Where("permit.id = $1", id).ToSql()
+	query, args, err := stmtBuilder.Select(permitRepo.permitColumns...).From("permit").Where("permit.id = $1", id).ToSql()
 	if err != nil {
 		return models.Permit{}, fmt.Errorf("permit_repo.GetOne: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -126,7 +122,7 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 		}
 	}
 
-	newPermit, err := insertPermitInTx(tx, permit)
+	newPermit, err := permitRepo.insertPermitInTx(tx, permit)
 	if err != nil {
 		return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", err)
 	}
@@ -145,7 +141,7 @@ func (permitRepo PermitRepo) Delete(id int) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	query, args, err := permitRepo.permitSelect.Where("permit.id = $1", id).ToSql()
+	query, args, err := stmtBuilder.Select(permitRepo.permitColumns...).From("permit").Where("permit.id = $1", id).ToSql()
 	if err != nil {
 		return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -204,7 +200,7 @@ func (permitRepo PermitRepo) Update(patch models.PermitPatch) (models.Permit, er
 	permitUpdate := stmtBuilder.Update("permit").SetMap(setMap)
 	query, args, err := permitUpdate.
 		Where("permit.id = ?", patch.ID).
-		Suffix("RETURNING " + strings.Join(permitColumns, ", ")).
+		Suffix("RETURNING " + strings.Join(permitRepo.permitColumns, ", ")).
 		ToSql()
 	if err != nil {
 		return models.Permit{}, fmt.Errorf("permit_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
@@ -220,7 +216,7 @@ func (permitRepo PermitRepo) Update(patch models.PermitPatch) (models.Permit, er
 	return row.toModels(), nil
 }
 
-func insertPermitInTx(tx *sqlx.Tx, desiredPermit models.Permit) (models.Permit, error) {
+func (permitRepo PermitRepo) insertPermitInTx(tx *sqlx.Tx, desiredPermit models.Permit) (models.Permit, error) {
 	nullableReason := sql.NullString{}
 	if desiredPermit.ExceptionReason != "" {
 		nullableReason = sql.NullString{String: desiredPermit.ExceptionReason, Valid: true}
@@ -241,7 +237,7 @@ func insertPermitInTx(tx *sqlx.Tx, desiredPermit models.Permit) (models.Permit, 
 			"affects_days":     desiredPermit.AffectsDays,
 			"exception_reason": nullableReason,
 		}).
-		Suffix("RETURNING " + strings.Join(permitColumns, ", ")).
+		Suffix("RETURNING " + strings.Join(permitRepo.permitColumns, ", ")).
 		ToSql()
 	if err != nil {
 		return models.Permit{}, fmt.Errorf("insertPermitInTx: %w: %v", storage.ErrDBBuildingQuery, err)

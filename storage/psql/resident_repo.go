@@ -12,36 +12,31 @@ import (
 )
 
 type ResidentRepo struct {
-	driver         *sqlx.DB
-	residentSelect squirrel.SelectBuilder
-	countSelect    squirrel.SelectBuilder
-}
-
-var residentColumns = []string{
-	"id",
-	"first_name",
-	"last_name",
-	"phone",
-	"email",
-	"password",
-	"unlim_days",
-	"amt_parking_days_used",
-	"token_version",
+	driver          *sqlx.DB
+	residentColumns []string
 }
 
 func NewResidentRepo(driver *sqlx.DB) storage.ResidentRepo {
-	residentSelect := stmtBuilder.Select(residentColumns...).From("resident")
-	countSelect := stmtBuilder.Select("count(*)").From("resident")
+	residentColumns := []string{
+		"id",
+		"first_name",
+		"last_name",
+		"phone",
+		"email",
+		"password",
+		"unlim_days",
+		"amt_parking_days_used",
+		"token_version",
+	}
 
 	return ResidentRepo{
-		driver:         driver,
-		residentSelect: residentSelect,
-		countSelect:    countSelect,
+		driver:          driver,
+		residentColumns: residentColumns,
 	}
 }
 
 func (residentRepo ResidentRepo) GetOne(id string) (models.Resident, error) {
-	query, args, err := residentRepo.residentSelect.Where("id = $1", id).ToSql()
+	query, args, err := stmtBuilder.Select(residentRepo.residentColumns...).From("resident").Where("id = $1", id).ToSql()
 	if err != nil {
 		return models.Resident{}, fmt.Errorf("resident_repo.GetOne: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
@@ -58,7 +53,8 @@ func (residentRepo ResidentRepo) GetOne(id string) (models.Resident, error) {
 }
 
 func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilter, page storage.Page) ([]models.Resident, error) {
-	selector := applyPage(applyResidentFilter(residentRepo.residentSelect, residentFilter), page, "first_name ASC")
+	residentSelect := stmtBuilder.Select(residentRepo.residentColumns...).From("resident")
+	selector := applyPage(applyResidentFilter(residentSelect, residentFilter), page, "first_name ASC")
 
 	query, args, err := selector.ToSql()
 	if err != nil {
@@ -74,7 +70,7 @@ func (residentRepo ResidentRepo) SelectWhere(residentFilter models.ResidentFilte
 }
 
 func (residentRepo ResidentRepo) SelectCountWhere(residentFilter models.ResidentFilter) (int, error) {
-	selector := applyResidentFilter(residentRepo.countSelect, residentFilter)
+	selector := applyResidentFilter(stmtBuilder.Select("count(*)").From("resident"), residentFilter)
 
 	query, args, err := selector.ToSql()
 	if err != nil {
@@ -189,7 +185,7 @@ func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) (models.Resi
 	residentUpdate := stmtBuilder.Update("resident").SetMap(setMap)
 	query, args, err := residentUpdate.
 		Where("resident.id = ?", patch.ID).
-		Suffix("RETURNING " + strings.Join(residentColumns, ", ")).
+		Suffix("RETURNING " + strings.Join(residentRepo.residentColumns, ", ")).
 		ToSql()
 	if err != nil {
 		return models.Resident{}, fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
