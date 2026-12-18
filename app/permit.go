@@ -111,7 +111,7 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 		return models.Permit{}, err
 	}
 
-	plan, err := s.buildPermitCreationPlan(desiredPermit, permitLength, *resident.UnlimDays)
+	plan, err := s.buildPermitCreationPlan(desiredPermit, permitLength)
 	if err != nil {
 		return models.Permit{}, err
 	}
@@ -122,6 +122,8 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 		return models.Permit{}, ResidentForPermitDNE{}
 	} else if errors.Is(err, storage.ErrAlreadyExists) && plan.NewCar != nil {
 		return models.Permit{}, AlreadyExists{Resource: "a car with this licensePlate " + plan.NewCar.LicensePlate}
+	} else if errors.Is(err, storage.ErrCarActivePermit) {
+		return models.Permit{}, CarActivePermit{}
 	} else if err != nil {
 		return models.Permit{}, fmt.Errorf("error creating permit in permitservice: %w", err)
 	}
@@ -169,7 +171,7 @@ func (s PermitService) getOne(id int) (models.Permit, error) {
 	return permit, nil
 }
 
-func (s PermitService) buildPermitCreationPlan(p models.Permit, permitLength int, residentUnlimDays bool) (storage.PermitCreationPlan, error) {
+func (s PermitService) buildPermitCreationPlan(p models.Permit, permitLength int) (storage.PermitCreationPlan, error) {
 	associatedCar, err := s.findCar(p)
 	var notFound NotFound
 	if !errors.As(err, &notFound) && err != nil {
@@ -193,9 +195,6 @@ func (s PermitService) buildPermitCreationPlan(p models.Permit, permitLength int
 	}
 
 	// we found a car that already exists like this in the database, lets use that one
-	if err := s.validateCar(p, associatedCar, residentUnlimDays); err != nil {
-		return storage.PermitCreationPlan{}, err
-	}
 	// get a snapshot of car and save it into the permit
 	p.LicensePlate = associatedCar.LicensePlate
 	p.Color = associatedCar.Color
@@ -210,27 +209,6 @@ func (s PermitService) findCar(p models.Permit) (models.Car, error) {
 	} else {
 		return s.carService.getOne(p.CarID)
 	}
-}
-
-func (s PermitService) validateCar(p models.Permit, c models.Car, residentUnlimDays bool) error {
-	// error out if it has active permits during dates requested
-	carActivePermitsDuring, err := s.permitRepo.SelectWhere(
-		models.PermitFilter{CarID: util.ToPtr(c.ID), ActiveDuring: &models.DateRange{Start: p.StartDate, End: p.EndDate}},
-		storage.Page{},
-	)
-	if err != nil {
-		return fmt.Errorf("error getting active of car during dates in permitRepo: %w", err)
-	} else if len(carActivePermitsDuring) != 0 {
-		return CarActivePermit{}
-	}
-
-	// if this is an exception, or if this resident has unlimited days,
-	// there are no more car checks to be performed. so return no errors
-	if p.ExceptionReason != "" || residentUnlimDays {
-		return nil
-	}
-
-	return nil
 }
 
 func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permitLength int) (models.Resident, error) {
