@@ -105,6 +105,78 @@ func (suite *permitRepoTestSuite) TestCreate_CommitsOnSuccess() {
 	require.Equal(suite.T(), createdPermit.CarID, cars[0].ID)
 }
 
+func (suite *permitRepoTestSuite) TestCreate_OverlappingCarDates_ReturnsCarActivePermit() {
+	startDate := time.Now()
+	firstPlan := storage.PermitCreationPlan{
+		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp5", Color: "color", Make: "make", Model: "model"},
+		Permit: models.Permit{
+			ResidentID:   models.TestResident.ID,
+			LicensePlate: "txlp5",
+			Color:        "color",
+			Make:         "make",
+			Model:        "model",
+			StartDate:    startDate,
+			EndDate:      startDate.Add(72 * time.Hour),
+		},
+		PermitLength: 3,
+	}
+	firstPermit, err := suite.database.PermitRepo().Create(firstPlan)
+	require.NoError(suite.T(), err)
+
+	// second permit's dates overlap the first's, for the same car
+	secondPlan := storage.PermitCreationPlan{
+		ExistingCarID: firstPermit.CarID,
+		Permit: models.Permit{
+			ResidentID:   models.TestResident.ID,
+			LicensePlate: "txlp5",
+			Color:        "color",
+			Make:         "make",
+			Model:        "model",
+			StartDate:    startDate.Add(24 * time.Hour),
+			EndDate:      startDate.Add(96 * time.Hour),
+		},
+		PermitLength: 3,
+	}
+	_, err = suite.database.PermitRepo().Create(secondPlan)
+	require.ErrorIs(suite.T(), err, storage.ErrCarActivePermit)
+}
+
+func (suite *permitRepoTestSuite) TestCreate_NonOverlappingCarDates_Positive() {
+	startDate := time.Now()
+	firstPlan := storage.PermitCreationPlan{
+		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp6", Color: "color", Make: "make", Model: "model"},
+		Permit: models.Permit{
+			ResidentID:   models.TestResident.ID,
+			LicensePlate: "txlp6",
+			Color:        "color",
+			Make:         "make",
+			Model:        "model",
+			StartDate:    startDate,
+			EndDate:      startDate.Add(24 * time.Hour),
+		},
+		PermitLength: 1,
+	}
+	firstPermit, err := suite.database.PermitRepo().Create(firstPlan)
+	require.NoError(suite.T(), err)
+
+	// second permit's dates start strictly after the first's end, for the same car
+	secondPlan := storage.PermitCreationPlan{
+		ExistingCarID: firstPermit.CarID,
+		Permit: models.Permit{
+			ResidentID:   models.TestResident.ID,
+			LicensePlate: "txlp6",
+			Color:        "color",
+			Make:         "make",
+			Model:        "model",
+			StartDate:    startDate.Add(48 * time.Hour),
+			EndDate:      startDate.Add(72 * time.Hour),
+		},
+		PermitLength: 1,
+	}
+	_, err = suite.database.PermitRepo().Create(secondPlan)
+	require.NoError(suite.T(), err)
+}
+
 func (suite *permitRepoTestSuite) TestDelete_SubtractsResidentAndCarDaysAndRemovesPermit() {
 	startDate := time.Now()
 	plan := storage.PermitCreationPlan{

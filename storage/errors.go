@@ -10,6 +10,7 @@ var (
 	ErrNotFound          = errs.NewSentinel("ErrNotFound", "not found")
 	ErrReferenceNotFound = errs.NewSentinel("ErrReferenceNotFound", "referenced row not found")
 	ErrAlreadyExists     = errs.NewSentinel("ErrAlreadyExists", "already exists")
+	ErrCarActivePermit   = errs.NewSentinel("ErrCarActivePermit", "car has an active permit during that time")
 
 	ErrDBConnecting      = errs.NewSentinel("ErrDBConnecting", "error connecting to database")
 	ErrDBQuery           = errs.NewSentinel("ErrDBQuery", "error querying database")
@@ -33,4 +34,8 @@ func NewReferenceNotFound(constraint string) error {
 
 func NewAlreadyExists(constraint string) error {
 	return fmt.Errorf("%s %w", constraint, ErrAlreadyExists)
+}
+
+func NewCarActivePermit(constraint string) error {
+	return fmt.Errorf("%s %w", constraint, ErrCarActivePermit)
 }
