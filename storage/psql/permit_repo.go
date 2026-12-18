@@ -20,7 +20,7 @@ type PermitRepo struct {
 
 func NewPermitRepo(driver *sqlx.DB) storage.PermitRepo {
 	permitSelect := stmtBuilder.Select(
-		"permit.id AS permit_id",
+		"permit.id",
 		"permit.resident_id",
 		"permit.car_id",
 		"permit.license_plate",
@@ -233,7 +233,7 @@ func insertPermitInTx(tx *sqlx.Tx, desiredPermit models.Permit) (models.Permit, 
 			"affects_days":     desiredPermit.AffectsDays,
 			"exception_reason": nullableReason,
 		}).
-		Suffix("RETURNING id AS permit_id, resident_id, car_id, license_plate, color, make, model, start_ts, end_ts, request_ts, affects_days, exception_reason").
+		Suffix("RETURNING id, resident_id, car_id, license_plate, color, make, model, start_ts, end_ts, request_ts, affects_days, exception_reason").
 		ToSql()
 	if err != nil {
 		return models.Permit{}, fmt.Errorf("insertPermitInTx: %w: %v", storage.ErrDBBuildingQuery, err)
