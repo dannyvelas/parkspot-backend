@@ -100,17 +100,17 @@ func (residentRepoMock *ResidentRepoMock) Delete(id string) error {
 	return nil
 }
 
-func (residentRepoMock *ResidentRepoMock) Update(patch models.ResidentPatch) error {
+func (residentRepoMock *ResidentRepoMock) Update(patch models.ResidentPatch) (models.Resident, error) {
 	i := util.Find(residentRepoMock.residents, func(resident models.Resident) bool { return resident.ID == patch.ID })
 	if i < 0 {
-		return NewNotFound("resident")
+		return models.Resident{}, NewNotFound("resident")
 	}
 
 	if patch.Email != nil {
 		if j := util.Find(residentRepoMock.residents, func(r models.Resident) bool {
 			return r.Email == *patch.Email && r.ID != patch.ID
 		}); j >= 0 {
-			return NewAlreadyExists("resident email")
+			return models.Resident{}, NewAlreadyExists("resident email")
 		}
 	}
 
@@ -136,5 +136,5 @@ func (residentRepoMock *ResidentRepoMock) Update(patch models.ResidentPatch) err
 	if patch.AmtParkingDaysUsed != nil {
 		resident.AmtParkingDaysUsed = patch.AmtParkingDaysUsed
 	}
-	return nil
+	return *resident, nil
 }

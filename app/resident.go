@@ -96,17 +96,13 @@ func (s ResidentService) update(patch models.ResidentPatch) (models.Resident, er
 		patch.Password = util.ToPtr(string(hashBytes))
 	}
 
-	if err := s.residentRepo.Update(patch); errors.Is(err, storage.ErrNotFound) {
+	resident, err := s.residentRepo.Update(patch)
+	if errors.Is(err, storage.ErrNotFound) {
 		return models.Resident{}, NotFound{Resource: "resident"}
 	} else if errors.Is(err, storage.ErrAlreadyExists) && patch.Email != nil {
 		return models.Resident{}, AlreadyExists{Resource: "a resident with this email: " + *patch.Email}
 	} else if err != nil {
 		return models.Resident{}, fmt.Errorf("residentService.Update: Error updating resident: %w", err)
-	}
-
-	resident, err := s.getOne(patch.ID)
-	if err != nil {
-		return models.Resident{}, err
 	}
 
 	return resident, nil

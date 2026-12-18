@@ -125,17 +125,13 @@ func (s CarService) Update(actor AccessPayload, patch models.CarPatch) (models.C
 		return models.Car{}, err
 	}
 
-	if err := s.carRepo.Update(patch); errors.Is(err, storage.ErrNotFound) {
+	car, err := s.carRepo.Update(patch)
+	if errors.Is(err, storage.ErrNotFound) {
 		return models.Car{}, NotFound{Resource: "car"}
 	} else if errors.Is(err, storage.ErrAlreadyExists) && patch.LicensePlate != nil {
 		return models.Car{}, AlreadyExists{Resource: "a car with this licensePlate " + *patch.LicensePlate}
 	} else if err != nil {
 		return models.Car{}, fmt.Errorf("error updating car from carRepo: %w", err)
-	}
-
-	car, err := s.getOne(patch.ID)
-	if err != nil {
-		return models.Car{}, err
 	}
 
 	return car, nil

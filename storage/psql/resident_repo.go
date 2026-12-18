@@ -17,18 +17,20 @@ type ResidentRepo struct {
 	countSelect    squirrel.SelectBuilder
 }
 
+var residentColumns = []string{
+	"id",
+	"first_name",
+	"last_name",
+	"phone",
+	"email",
+	"password",
+	"unlim_days",
+	"amt_parking_days_used",
+	"token_version",
+}
+
 func NewResidentRepo(driver *sqlx.DB) storage.ResidentRepo {
-	residentSelect := stmtBuilder.Select(
-		"id",
-		"first_name",
-		"last_name",
-		"phone",
-		"email",
-		"password",
-		"unlim_days",
-		"amt_parking_days_used",
-		"token_version",
-	).From("resident")
+	residentSelect := stmtBuilder.Select(residentColumns...).From("resident")
 	countSelect := stmtBuilder.Select("count(*)").From("resident")
 
 	return ResidentRepo{
@@ -160,7 +162,7 @@ func (residentRepo ResidentRepo) Delete(residentID string) error {
 	return nil
 }
 
-func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) error {
+func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) (models.Resident, error) {
 	setMap := squirrel.Eq{}
 	if patch.FirstName != nil {
 		setMap["first_name"] = *patch.FirstName
@@ -185,19 +187,25 @@ func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) error {
 	}
 
 	residentUpdate := stmtBuilder.Update("resident").SetMap(setMap)
-	query, args, err := residentUpdate.Where("resident.id = ?", patch.ID).ToSql()
+	query, args, err := residentUpdate.
+		Where("resident.id = ?", patch.ID).
+		Suffix("RETURNING " + strings.Join(residentColumns, ", ")).
+		ToSql()
 	if err != nil {
-		return fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
+		return models.Resident{}, fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	if _, err := residentRepo.driver.Exec(query, args...); err != nil {
+	row := resident{}
+	if err := residentRepo.driver.Get(&row, query, args...); err == sql.ErrNoRows {
+		return models.Resident{}, fmt.Errorf("resident_repo.Update: %w", storage.NewNotFound("resident"))
+	} else if err != nil {
 		if translated, ok := asConstraintViolation(err); ok {
-			return fmt.Errorf("resident_repo.Update: %w", translated)
+			return models.Resident{}, fmt.Errorf("resident_repo.Update: %w", translated)
 		}
-		return fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBExec, err)
+		return models.Resident{}, fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBExec, err)
 	}
 
-	return nil
+	return row.toModels(), nil
 }
 
 func applyResidentFilter(selector squirrel.SelectBuilder, f models.ResidentFilter) squirrel.SelectBuilder {
