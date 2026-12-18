@@ -148,7 +148,9 @@ func (s PermitService) Update(actor AccessPayload, patch models.PermitPatch) (mo
 	}
 
 	permit, err := s.permitRepo.Update(patch)
-	if err != nil {
+	if errors.Is(err, storage.ErrNotFound) {
+		return models.Permit{}, NotFound{Resource: "permit"}
+	} else if err != nil {
 		return models.Permit{}, fmt.Errorf("error updating permit from permitRepo: %w", err)
 	}
 
