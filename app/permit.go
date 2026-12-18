@@ -147,13 +147,9 @@ func (s PermitService) Update(actor AccessPayload, patch models.PermitPatch) (mo
 		return models.Permit{}, InvalidFields{Message: strings.Join(errs, ". ")}
 	}
 
-	if err := s.permitRepo.Update(patch); err != nil {
-		return models.Permit{}, fmt.Errorf("error updating permit from permitRepo: %w", err)
-	}
-
-	permit, err := s.getOne(patch.ID)
+	permit, err := s.permitRepo.Update(patch)
 	if err != nil {
-		return models.Permit{}, err
+		return models.Permit{}, fmt.Errorf("error updating permit from permitRepo: %w", err)
 	}
 
 	return permit, nil

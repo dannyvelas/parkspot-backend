@@ -17,5 +17,5 @@ type PermitRepo interface {
 	GetOne(id int) (models.Permit, error)
 	Create(plan PermitCreationPlan) (models.Permit, error)
 	Delete(id int) error
-	Update(patch models.PermitPatch) error
+	Update(patch models.PermitPatch) (models.Permit, error)
 }

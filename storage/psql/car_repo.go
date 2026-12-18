@@ -17,16 +17,18 @@ type CarRepo struct {
 	countSelect squirrel.SelectBuilder
 }
 
+var carColumns = []string{
+	"car.id",
+	"car.resident_id",
+	"car.license_plate",
+	"car.color",
+	"car.make",
+	"car.model",
+	"car.amt_parking_days_used",
+}
+
 func NewCarRepo(driver *sqlx.DB) storage.CarRepo {
-	carSelect := stmtBuilder.Select(
-		"car.id",
-		"car.resident_id",
-		"car.license_plate",
-		"car.color",
-		"car.make",
-		"car.model",
-		"car.amt_parking_days_used",
-	).From("car")
+	carSelect := stmtBuilder.Select(carColumns...).From("car")
 	countSelect := stmtBuilder.Select("count(*)").From("car")
 
 	return CarRepo{
@@ -117,7 +119,7 @@ func (carRepo CarRepo) AddToAmtParkingDaysUsed(id string, days int) error {
 	return nil
 }
 
-func (carRepo CarRepo) Update(patch models.CarPatch) error {
+func (carRepo CarRepo) Update(patch models.CarPatch) (models.Car, error) {
 	setMap := squirrel.Eq{}
 	if patch.LicensePlate != nil {
 		setMap["license_plate"] = *patch.LicensePlate
@@ -136,19 +138,25 @@ func (carRepo CarRepo) Update(patch models.CarPatch) error {
 	}
 
 	carUpdate := stmtBuilder.Update("car").SetMap(setMap)
-	query, args, err := carUpdate.Where("car.id = ?", patch.ID).ToSql()
+	query, args, err := carUpdate.
+		Where("car.id = ?", patch.ID).
+		Suffix("RETURNING " + strings.Join(carColumns, ", ")).
+		ToSql()
 	if err != nil {
-		return fmt.Errorf("car_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
+		return models.Car{}, fmt.Errorf("car_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	if _, err = carRepo.driver.Exec(query, args...); err != nil {
+	row := car{}
+	if err := carRepo.driver.Get(&row, query, args...); err == sql.ErrNoRows {
+		return models.Car{}, fmt.Errorf("car_repo.Update: %w", storage.NewNotFound("car"))
+	} else if err != nil {
 		if translated, ok := asConstraintViolation(err); ok {
-			return fmt.Errorf("car_repo.Update: %w", translated)
+			return models.Car{}, fmt.Errorf("car_repo.Update: %w", translated)
 		}
-		return fmt.Errorf("car_repo.Update: %w: %v", storage.ErrDBExec, err)
+		return models.Car{}, fmt.Errorf("car_repo.Update: %w: %v", storage.ErrDBExec, err)
 	}
 
-	return nil
+	return row.toModels(), nil
 }
 
 func (carRepo CarRepo) Delete(id string) error {

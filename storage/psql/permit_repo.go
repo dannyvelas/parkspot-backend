@@ -18,21 +18,23 @@ type PermitRepo struct {
 	countSelect  squirrel.SelectBuilder
 }
 
+var permitColumns = []string{
+	"permit.id",
+	"permit.resident_id",
+	"permit.car_id",
+	"permit.license_plate",
+	"permit.color",
+	"permit.make",
+	"permit.model",
+	"permit.start_ts",
+	"permit.end_ts",
+	"permit.request_ts",
+	"permit.affects_days",
+	"permit.exception_reason",
+}
+
 func NewPermitRepo(driver *sqlx.DB) storage.PermitRepo {
-	permitSelect := stmtBuilder.Select(
-		"permit.id",
-		"permit.resident_id",
-		"permit.car_id",
-		"permit.license_plate",
-		"permit.color",
-		"permit.make",
-		"permit.model",
-		"permit.start_ts",
-		"permit.end_ts",
-		"permit.request_ts",
-		"permit.affects_days",
-		"permit.exception_reason",
-	).From("permit")
+	permitSelect := stmtBuilder.Select(permitColumns...).From("permit")
 	countSelect := stmtBuilder.Select("count(*)").From("permit")
 
 	return PermitRepo{
@@ -184,7 +186,7 @@ func (permitRepo PermitRepo) Delete(id int) error {
 	return nil
 }
 
-func (permitRepo PermitRepo) Update(patch models.PermitPatch) error {
+func (permitRepo PermitRepo) Update(patch models.PermitPatch) (models.Permit, error) {
 	setMap := squirrel.Eq{}
 	if patch.LicensePlate != nil {
 		setMap["license_plate"] = *patch.LicensePlate
@@ -200,16 +202,22 @@ func (permitRepo PermitRepo) Update(patch models.PermitPatch) error {
 	}
 
 	permitUpdate := stmtBuilder.Update("permit").SetMap(setMap)
-	query, args, err := permitUpdate.Where("permit.id = ?", patch.ID).ToSql()
+	query, args, err := permitUpdate.
+		Where("permit.id = ?", patch.ID).
+		Suffix("RETURNING " + strings.Join(permitColumns, ", ")).
+		ToSql()
 	if err != nil {
-		return fmt.Errorf("permit_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
+		return models.Permit{}, fmt.Errorf("permit_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	if _, err := permitRepo.driver.Exec(query, args...); err != nil {
-		return fmt.Errorf("permit_repo.Update: %w: %v", storage.ErrDBExec, err)
+	row := permit{}
+	if err := permitRepo.driver.Get(&row, query, args...); err == sql.ErrNoRows {
+		return models.Permit{}, fmt.Errorf("permit_repo.Update: %w", storage.NewNotFound("permit"))
+	} else if err != nil {
+		return models.Permit{}, fmt.Errorf("permit_repo.Update: %w: %v", storage.ErrDBExec, err)
 	}
 
-	return nil
+	return row.toModels(), nil
 }
 
 func insertPermitInTx(tx *sqlx.Tx, desiredPermit models.Permit) (models.Permit, error) {
@@ -233,7 +241,7 @@ func insertPermitInTx(tx *sqlx.Tx, desiredPermit models.Permit) (models.Permit, 
 			"affects_days":     desiredPermit.AffectsDays,
 			"exception_reason": nullableReason,
 		}).
-		Suffix("RETURNING id, resident_id, car_id, license_plate, color, make, model, start_ts, end_ts, request_ts, affects_days, exception_reason").
+		Suffix("RETURNING " + strings.Join(permitColumns, ", ")).
 		ToSql()
 	if err != nil {
 		return models.Permit{}, fmt.Errorf("insertPermitInTx: %w: %v", storage.ErrDBBuildingQuery, err)

@@ -11,6 +11,6 @@ type ResidentRepo interface {
 	AddToAmtParkingDaysUsed(id string, days int) error
 	Create(resident models.Resident) error
 	Delete(residentID string) error
-	Update(patch models.ResidentPatch) error
+	Update(patch models.ResidentPatch) (models.Resident, error)
 	IncrementTokenVersion(id string) error
 }
