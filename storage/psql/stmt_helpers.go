@@ -10,6 +10,12 @@ import (
 
 var stmtBuilder = squirrel.StatementBuilder.PlaceholderFormat(squirrel.Dollar)
 
+// sqlGetter is satisfied by both *sqlx.DB and *sqlx.Tx, so it can be a driver outside of a txn
+// or the txn itself
+type sqlGetter interface {
+	Get(dest any, query string, args ...any) error
+}
+
 func orderByID(reversed bool) string {
 	if reversed {
 		return "id DESC"
