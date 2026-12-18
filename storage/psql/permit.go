@@ -8,7 +8,7 @@ import (
 )
 
 type permit struct {
-	PermitID        int            `db:"permit_id"`
+	PermitID        int            `db:"id"`
 	ResidentID      string         `db:"resident_id"`
 	CarID           string         `db:"car_id"`
 	LicensePlate    string         `db:"license_plate"`
