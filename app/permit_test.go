@@ -350,6 +350,11 @@ func (suite *permitTestSuite) TestGetMaxExpired_Positive() {
 	require.Empty(suite.T(), cmp.Diff(createdPermit.EndDate, last.EndDate))
 }
 
+func (suite *permitTestSuite) TestUpdate_NonexistentPermit_Negative() {
+	_, err := suite.permitService.Update(testActor, models.PermitPatch{ID: 999999, Color: util.ToPtr("color")})
+	require.ErrorIs(suite.T(), err, NotFound{Resource: "permit"}, "expected updating a nonexistent permit to return NotFound")
+}
+
 // helpers
 func activeFor24Hrs(permit models.Permit, offset time.Duration) models.Permit {
 	permit.StartDate = time.Now().Add(time.Hour * offset).Truncate(time.Second)
