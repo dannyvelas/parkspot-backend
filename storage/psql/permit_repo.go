@@ -116,6 +116,24 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 		permit.CarID = plan.ExistingCarID
 	}
 
+	if permit.ExceptionReason == "" {
+		if _, err := tx.Exec("SELECT 1 FROM resident WHERE id = $1 FOR UPDATE", permit.ResidentID); err != nil {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
+		}
+
+		var activeCount int
+		if err := tx.Get(
+			&activeCount,
+			"SELECT count(*) FROM permit WHERE resident_id = $1 AND start_ts <= $2 AND end_ts >= $3",
+			permit.ResidentID, permit.EndDate.Unix(), permit.StartDate.Unix(),
+		); err != nil {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
+		}
+		if activeCount >= config.MaxActivePermitsPerResident {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", storage.ErrResidentTooManyActivePermits)
+		}
+	}
+
 	if permit.AffectsDays {
 		res, err := tx.Exec(
 			"UPDATE resident SET amt_parking_days_used = amt_parking_days_used + $1 WHERE id = $2 AND amt_parking_days_used + $1 <= $3",

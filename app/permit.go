@@ -124,6 +124,8 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 		return models.Permit{}, AlreadyExists{Resource: "a car with this licensePlate " + plan.NewCar.LicensePlate}
 	} else if errors.Is(err, storage.ErrCarActivePermit) {
 		return models.Permit{}, CarActivePermit{}
+	} else if errors.Is(err, storage.ErrResidentTooManyActivePermits) {
+		return models.Permit{}, ResidentTwoActivePermits{}
 	} else if errors.Is(err, storage.ErrResidentDaysExceeded) {
 		if *resident.AmtParkingDaysUsed >= config.MaxParkingDays {
 			return models.Permit{}, EntityDaysTooLong{
@@ -240,16 +242,6 @@ func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permi
 
 	if permitLength > config.MaxPermitLength {
 		return models.Resident{}, PermitTooLong{MaxDays: config.MaxPermitLength}
-	}
-
-	residentActivePermitsDuring, err := s.permitRepo.SelectWhere(
-		models.PermitFilter{ResidentID: util.ToPtr(resident.ID), ActiveDuring: &models.DateRange{Start: desiredPermit.StartDate, End: desiredPermit.EndDate}},
-		storage.Page{},
-	)
-	if err != nil {
-		return models.Resident{}, fmt.Errorf("error getting active of resident during dates in permitRepo: %w", err)
-	} else if len(residentActivePermitsDuring) >= 2 {
-		return models.Resident{}, ResidentTwoActivePermits{}
 	}
 
 	if resident.UnlimDays == nil || resident.AmtParkingDaysUsed == nil {
