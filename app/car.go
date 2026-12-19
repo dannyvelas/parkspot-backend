@@ -153,10 +153,6 @@ func (s CarService) Create(actor AccessPayload, desiredCar models.Car) (models.C
 		}
 	}
 
-	return s.create(desiredCar)
-}
-
-func (s CarService) create(desiredCar models.Car) (models.Car, error) {
 	if err := createCarValidator(desiredCar); err != nil {
 		return models.Car{}, err
 	}
