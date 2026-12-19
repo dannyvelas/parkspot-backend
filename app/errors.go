@@ -80,8 +80,8 @@ type PermitPlusEntityDaysTooLong struct {
 }
 
 func (e PermitPlusEntityDaysTooLong) Error() string {
-	return fmt.Sprintf("permit would push %s's used days to %d, over the %d day limit",
-		e.Entity, e.AmtDaysUsed, e.MaxDays)
+	return fmt.Sprintf("permit would push %s over its %d allowed parking days: %s has already used %d",
+		e.Entity, e.MaxDays, e.Entity, e.AmtDaysUsed)
 }
 func (PermitPlusEntityDaysTooLong) expected() {}
 
