@@ -124,6 +124,19 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 		return models.Permit{}, AlreadyExists{Resource: "a car with this licensePlate " + plan.NewCar.LicensePlate}
 	} else if errors.Is(err, storage.ErrCarActivePermit) {
 		return models.Permit{}, CarActivePermit{}
+	} else if errors.Is(err, storage.ErrResidentDaysExceeded) {
+		if *resident.AmtParkingDaysUsed >= config.MaxParkingDays {
+			return models.Permit{}, EntityDaysTooLong{
+				Entity:      "resident",
+				AmtDaysUsed: *resident.AmtParkingDaysUsed,
+				MaxDays:     config.MaxParkingDays,
+			}
+		}
+		return models.Permit{}, PermitPlusEntityDaysTooLong{
+			Entity:      "resident",
+			AmtDaysUsed: *resident.AmtParkingDaysUsed,
+			MaxDays:     config.MaxParkingDays,
+		}
 	} else if err != nil {
 		return models.Permit{}, fmt.Errorf("error creating permit in permitservice: %w", err)
 	}
@@ -241,22 +254,6 @@ func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permi
 
 	if resident.UnlimDays == nil || resident.AmtParkingDaysUsed == nil {
 		return models.Resident{}, fmt.Errorf("getAndValidateResident: %w", ErrResidentQuotaFieldsNil)
-	}
-
-	if !*resident.UnlimDays {
-		if *resident.AmtParkingDaysUsed >= config.MaxParkingDays {
-			return models.Resident{}, EntityDaysTooLong{
-				Entity:      "resident",
-				AmtDaysUsed: *resident.AmtParkingDaysUsed,
-				MaxDays:     config.MaxParkingDays,
-			}
-		} else if *resident.AmtParkingDaysUsed+permitLength > config.MaxParkingDays {
-			return models.Resident{}, PermitPlusEntityDaysTooLong{
-				Entity:      "resident",
-				AmtDaysUsed: *resident.AmtParkingDaysUsed,
-				MaxDays:     config.MaxParkingDays,
-			}
-		}
 	}
 
 	return resident, nil

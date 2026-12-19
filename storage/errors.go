@@ -7,10 +7,11 @@ import (
 )
 
 var (
-	ErrNotFound          = errs.NewSentinel("ErrNotFound", "not found")
-	ErrReferenceNotFound = errs.NewSentinel("ErrReferenceNotFound", "referenced row not found")
-	ErrAlreadyExists     = errs.NewSentinel("ErrAlreadyExists", "already exists")
-	ErrCarActivePermit   = errs.NewSentinel("ErrCarActivePermit", "car has an active permit during that time")
+	ErrNotFound             = errs.NewSentinel("ErrNotFound", "not found")
+	ErrReferenceNotFound    = errs.NewSentinel("ErrReferenceNotFound", "referenced row not found")
+	ErrAlreadyExists        = errs.NewSentinel("ErrAlreadyExists", "already exists")
+	ErrCarActivePermit      = errs.NewSentinel("ErrCarActivePermit", "car has an active permit during that time")
+	ErrResidentDaysExceeded = errs.NewSentinel("ErrResidentDaysExceeded", "resident would exceed allowed parking days")
 
 	ErrDBConnecting      = errs.NewSentinel("ErrDBConnecting", "error connecting to database")
 	ErrDBQuery           = errs.NewSentinel("ErrDBQuery", "error querying database")
