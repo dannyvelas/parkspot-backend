@@ -119,8 +119,7 @@ func (e InvalidFields) Error() string { return e.Message }
 func (InvalidFields) expected()       {}
 
 var (
-	ErrResidentQuotaFieldsNil = errs.NewSentinel("ErrResidentQuotaFieldsNil", "resident's UnlimDays or AmtParkingDaysUsed is nil")
-	ErrJWTGenerating          = errs.NewSentinel("ErrJWTGenerating", "error generating JWT")
-	ErrGmailClient            = errs.NewSentinel("ErrGmailClient", "error constructing Gmail client")
-	ErrSendingMail            = errs.NewSentinel("ErrSendingMail", "error sending mail via Gmail API")
+	ErrJWTGenerating = errs.NewSentinel("ErrJWTGenerating", "error generating JWT")
+	ErrGmailClient   = errs.NewSentinel("ErrGmailClient", "error constructing Gmail client")
+	ErrSendingMail   = errs.NewSentinel("ErrSendingMail", "error sending mail via Gmail API")
 )
