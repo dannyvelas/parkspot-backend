@@ -275,7 +275,7 @@ func (suite *permitTestSuite) TestCreate_PermitPushesResidentOverMaxDays_Negativ
 	}, 0)
 	overflowPermit.EndDate = overflowPermit.StartDate.Add(2 * 24 * time.Hour)
 	_, err := suite.permitService.Create(testActor, overflowPermit)
-	require.ErrorIs(suite.T(), err, PermitPlusEntityDaysTooLong{Entity: "resident", AmtDaysUsed: daysUsedAfterFiller + 2, MaxDays: config.MaxParkingDays})
+	require.ErrorIs(suite.T(), err, PermitPlusEntityDaysTooLong{Entity: "resident", AmtDaysUsed: daysUsedAfterFiller, MaxDays: config.MaxParkingDays})
 }
 
 func (suite *permitTestSuite) TestCreate_AddsResDays() {

@@ -134,7 +134,7 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 		}
 		return models.Permit{}, PermitPlusEntityDaysTooLong{
 			Entity:      "resident",
-			AmtDaysUsed: daysExceeded.AmtDaysUsed + permitLength,
+			AmtDaysUsed: daysExceeded.AmtDaysUsed,
 			MaxDays:     config.MaxParkingDays,
 		}
 	} else if err != nil {
