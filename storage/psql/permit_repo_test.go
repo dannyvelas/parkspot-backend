@@ -212,6 +212,41 @@ func (suite *permitRepoTestSuite) TestCreate_ResidentTwoActivePermits_ReturnsToo
 	require.ErrorIs(suite.T(), err, storage.ErrResidentTooManyActivePermits)
 }
 
+func (suite *permitRepoTestSuite) TestCreate_NonexistentResident_ReturnsReferenceNotFound() {
+	startDate := time.Now()
+	setupPlan := storage.PermitCreationPlan{
+		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp11", Color: "color", Make: "make", Model: "model"},
+		Permit: models.Permit{
+			ResidentID:   models.TestResident.ID,
+			LicensePlate: "txlp11",
+			Color:        "color",
+			Make:         "make",
+			Model:        "model",
+			StartDate:    startDate,
+			EndDate:      startDate.Add(24 * time.Hour),
+		},
+		PermitLength: 1,
+	}
+	existingPermit, err := suite.database.PermitRepo().Create(setupPlan)
+	require.NoError(suite.T(), err)
+
+	plan := storage.PermitCreationPlan{
+		ExistingCarID: existingPermit.CarID,
+		Permit: models.Permit{
+			ResidentID:   "ZZZZZZZZ",
+			LicensePlate: "txlp11",
+			Color:        "color",
+			Make:         "make",
+			Model:        "model",
+			StartDate:    startDate.Add(48 * time.Hour),
+			EndDate:      startDate.Add(72 * time.Hour),
+		},
+		PermitLength: 1,
+	}
+	_, err = suite.database.PermitRepo().Create(plan)
+	require.ErrorIs(suite.T(), err, storage.ErrReferenceNotFound)
+}
+
 func (suite *permitRepoTestSuite) TestDelete_SubtractsResidentAndCarDaysAndRemovesPermit() {
 	startDate := time.Now()
 	plan := storage.PermitCreationPlan{
