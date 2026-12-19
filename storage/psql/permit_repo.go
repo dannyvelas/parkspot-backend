@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Masterminds/squirrel"
+	"github.com/dannyvelas/parkspot-backend/config"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/jmoiron/sqlx"
@@ -116,9 +117,19 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 	}
 
 	if permit.AffectsDays {
-		if _, err := tx.Exec("UPDATE resident SET amt_parking_days_used = amt_parking_days_used + $1 WHERE id = $2", plan.PermitLength, permit.ResidentID); err != nil {
+		res, err := tx.Exec(
+			"UPDATE resident SET amt_parking_days_used = amt_parking_days_used + $1 WHERE id = $2 AND amt_parking_days_used + $1 <= $3",
+			plan.PermitLength, permit.ResidentID, config.MaxParkingDays,
+		)
+		if err != nil {
 			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
 		}
+		if rowsAffected, err := res.RowsAffected(); err != nil {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBGetRowsAffected, err)
+		} else if rowsAffected == 0 {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", storage.ErrResidentDaysExceeded)
+		}
+
 		if _, err := tx.Exec("UPDATE car SET amt_parking_days_used = amt_parking_days_used + $1 WHERE id = $2", plan.PermitLength, permit.CarID); err != nil {
 			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
 		}

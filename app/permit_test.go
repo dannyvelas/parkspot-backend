@@ -214,6 +214,70 @@ func (suite *permitTestSuite) TestCreate_NoStartNoEnd_ErrMissing() {
 	require.ErrorAs(suite.T(), err, &invalidFields, "expected error to be InvalidFields")
 }
 
+func (suite *permitTestSuite) fillResidentDays(residentID, licensePlatePrefix string, targetDays int) []int {
+	residentBefore, err := suite.residentService.GetOne(testActor, residentID)
+	require.NoError(suite.T(), err)
+
+	remaining := targetDays - *residentBefore.AmtParkingDaysUsed
+	start := time.Now().Add(-365 * 24 * time.Hour).Truncate(time.Second)
+
+	var createdIDs []int
+	for i := 0; remaining > 0; i++ {
+		length := remaining
+		if length > config.MaxPermitLength {
+			length = config.MaxPermitLength
+		}
+
+		filler := models.Permit{
+			ResidentID:   residentID,
+			LicensePlate: fmt.Sprintf("%s%d", licensePlatePrefix, i),
+			Color:        "color", Make: "make", Model: "model",
+			StartDate: start,
+			EndDate:   start.Add(time.Duration(length) * 24 * time.Hour),
+		}
+		created, err := suite.permitService.Create(testActor, filler)
+		require.NoError(suite.T(), err, "failed filling resident's days before the real test")
+		createdIDs = append(createdIDs, created.ID)
+
+		start = start.Add(time.Duration(length) * 24 * time.Hour)
+		remaining -= length
+	}
+
+	return createdIDs
+}
+
+func (suite *permitTestSuite) TestCreate_ResidentAlreadyAtMaxDays_Negative() {
+	fillerIDs := suite.fillResidentDays(models.TestResident.ID, "rdq1", config.MaxParkingDays)
+	defer func() {
+		for _, id := range fillerIDs {
+			require.NoError(suite.T(), suite.permitService.Delete(testActor, id))
+		}
+	}()
+
+	overflowPermit := activeFor24Hrs(models.Permit{
+		ResidentID: models.TestResident.ID, LicensePlate: "rdq2", Color: "color", Make: "make", Model: "model",
+	}, 0)
+	_, err := suite.permitService.Create(testActor, overflowPermit)
+	require.ErrorIs(suite.T(), err, EntityDaysTooLong{Entity: "resident", AmtDaysUsed: config.MaxParkingDays, MaxDays: config.MaxParkingDays})
+}
+
+func (suite *permitTestSuite) TestCreate_PermitPushesResidentOverMaxDays_Negative() {
+	daysUsedAfterFiller := config.MaxParkingDays - 1
+	fillerIDs := suite.fillResidentDays(models.TestResident.ID, "rdq3", daysUsedAfterFiller)
+	defer func() {
+		for _, id := range fillerIDs {
+			require.NoError(suite.T(), suite.permitService.Delete(testActor, id))
+		}
+	}()
+
+	overflowPermit := activeFor24Hrs(models.Permit{
+		ResidentID: models.TestResident.ID, LicensePlate: "rdq4", Color: "color", Make: "make", Model: "model",
+	}, 0)
+	overflowPermit.EndDate = overflowPermit.StartDate.Add(2 * 24 * time.Hour)
+	_, err := suite.permitService.Create(testActor, overflowPermit)
+	require.ErrorIs(suite.T(), err, PermitPlusEntityDaysTooLong{Entity: "resident", AmtDaysUsed: daysUsedAfterFiller, MaxDays: config.MaxParkingDays})
+}
+
 func (suite *permitTestSuite) TestCreate_AddsResDays() {
 	for testName, desiredPermit := range suite.desiredPermits {
 		residentBefore, err := suite.residentService.GetOne(testActor, desiredPermit.ResidentID)
