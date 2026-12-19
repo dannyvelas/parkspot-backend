@@ -55,8 +55,10 @@ func (s PermitService) GetAll(actor AccessPayload, filter models.PermitFilter, p
 }
 
 func (s PermitService) GetOne(actor AccessPayload, id int) (models.Permit, error) {
-	permit, err := s.getOne(id)
-	if err != nil {
+	permit, err := s.permitRepo.GetOne(id)
+	if errors.Is(err, storage.ErrNotFound) {
+		return models.Permit{}, NotFound{Resource: "permit"}
+	} else if err != nil {
 		return models.Permit{}, err
 	}
 
@@ -173,17 +175,6 @@ func (s PermitService) Update(actor AccessPayload, patch models.PermitPatch) (mo
 }
 
 // helpers
-func (s PermitService) getOne(id int) (models.Permit, error) {
-	permit, err := s.permitRepo.GetOne(id)
-	if errors.Is(err, storage.ErrNotFound) {
-		return models.Permit{}, NotFound{Resource: "permit"}
-	} else if err != nil {
-		return models.Permit{}, err
-	}
-
-	return permit, nil
-}
-
 func (s PermitService) buildPermitCreationPlan(p models.Permit, permitLength int) (storage.PermitCreationPlan, error) {
 	associatedCar, err := s.findCar(p)
 	var notFound NotFound
