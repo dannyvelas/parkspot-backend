@@ -120,7 +120,9 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 		var residentRow struct {
 			UnlimDays bool `db:"unlim_days"`
 		}
-		if err := tx.Get(&residentRow, "SELECT unlim_days FROM resident WHERE id = $1 FOR UPDATE", permit.ResidentID); err != nil {
+		if err := tx.Get(&residentRow, "SELECT unlim_days FROM resident WHERE id = $1 FOR UPDATE", permit.ResidentID); err == sql.ErrNoRows {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", storage.ErrReferenceNotFound)
+		} else if err != nil {
 			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
 		}
 		permit.AffectsDays = !residentRow.UnlimDays
