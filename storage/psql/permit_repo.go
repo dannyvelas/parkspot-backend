@@ -117,9 +117,13 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 	}
 
 	if permit.ExceptionReason == "" {
-		if _, err := tx.Exec("SELECT 1 FROM resident WHERE id = $1 FOR UPDATE", permit.ResidentID); err != nil {
+		var residentRow struct {
+			UnlimDays bool `db:"unlim_days"`
+		}
+		if err := tx.Get(&residentRow, "SELECT unlim_days FROM resident WHERE id = $1 FOR UPDATE", permit.ResidentID); err != nil {
 			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
 		}
+		permit.AffectsDays = !residentRow.UnlimDays
 
 		var activeCount int
 		if err := tx.Get(

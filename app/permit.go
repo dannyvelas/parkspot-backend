@@ -115,7 +115,6 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 	if err != nil {
 		return models.Permit{}, err
 	}
-	plan.Permit.AffectsDays = plan.Permit.ExceptionReason == "" && !*resident.UnlimDays
 
 	createdPermit, err := s.permitRepo.Create(plan)
 	if errors.Is(err, storage.ErrReferenceNotFound) {
