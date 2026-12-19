@@ -41,3 +41,15 @@ func NewAlreadyExists(constraint string) error {
 func NewCarActivePermit(constraint string) error {
 	return fmt.Errorf("%s %w", constraint, ErrCarActivePermit)
 }
+
+type ResidentDaysExceeded struct {
+	AmtDaysUsed int
+}
+
+func (e ResidentDaysExceeded) Error() string {
+	return fmt.Sprintf("resident has used %d parking days: %s", e.AmtDaysUsed, ErrResidentDaysExceeded.Error())
+}
+
+func (e ResidentDaysExceeded) Unwrap() error {
+	return ErrResidentDaysExceeded
+}

@@ -141,17 +141,20 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 	}
 
 	if permit.AffectsDays {
-		res, err := tx.Exec(
-			"UPDATE resident SET amt_parking_days_used = amt_parking_days_used + $1 WHERE id = $2 AND amt_parking_days_used + $1 <= $3",
-			plan.PermitLength, permit.ResidentID, config.MaxParkingDays,
-		)
-		if err != nil {
+		var newAmtUsed int
+		if err := tx.Get(
+			&newAmtUsed,
+			"UPDATE resident SET amt_parking_days_used = amt_parking_days_used + $1 WHERE id = $2 RETURNING amt_parking_days_used",
+			plan.PermitLength, permit.ResidentID,
+		); err == sql.ErrNoRows {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", storage.ErrReferenceNotFound)
+		} else if err != nil {
 			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
 		}
-		if rowsAffected, err := res.RowsAffected(); err != nil {
-			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBGetRowsAffected, err)
-		} else if rowsAffected == 0 {
-			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", storage.ErrResidentDaysExceeded)
+
+		oldAmtUsed := newAmtUsed - plan.PermitLength
+		if newAmtUsed > config.MaxParkingDays {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", storage.ResidentDaysExceeded{AmtDaysUsed: oldAmtUsed})
 		}
 
 		if _, err := tx.Exec("UPDATE car SET amt_parking_days_used = amt_parking_days_used + $1 WHERE id = $2", plan.PermitLength, permit.CarID); err != nil {

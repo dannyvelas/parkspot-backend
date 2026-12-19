@@ -106,9 +106,8 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 	}
 
 	permitLength := util.GetAmtDays(desiredPermit.StartDate, desiredPermit.EndDate)
-	resident, err := s.getAndValidateResident(desiredPermit, permitLength)
-	if err != nil {
-		return models.Permit{}, err
+	if desiredPermit.ExceptionReason == "" && permitLength > config.MaxPermitLength {
+		return models.Permit{}, PermitTooLong{MaxDays: config.MaxPermitLength}
 	}
 
 	plan, err := s.buildPermitCreationPlan(desiredPermit, permitLength)
@@ -125,17 +124,17 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 		return models.Permit{}, CarActivePermit{}
 	} else if errors.Is(err, storage.ErrResidentTooManyActivePermits) {
 		return models.Permit{}, ResidentTwoActivePermits{}
-	} else if errors.Is(err, storage.ErrResidentDaysExceeded) {
-		if *resident.AmtParkingDaysUsed >= config.MaxParkingDays {
+	} else if daysExceeded := (storage.ResidentDaysExceeded{}); errors.As(err, &daysExceeded) {
+		if daysExceeded.AmtDaysUsed >= config.MaxParkingDays {
 			return models.Permit{}, EntityDaysTooLong{
 				Entity:      "resident",
-				AmtDaysUsed: *resident.AmtParkingDaysUsed,
+				AmtDaysUsed: daysExceeded.AmtDaysUsed,
 				MaxDays:     config.MaxParkingDays,
 			}
 		}
 		return models.Permit{}, PermitPlusEntityDaysTooLong{
 			Entity:      "resident",
-			AmtDaysUsed: *resident.AmtParkingDaysUsed,
+			AmtDaysUsed: daysExceeded.AmtDaysUsed + permitLength,
 			MaxDays:     config.MaxParkingDays,
 		}
 	} else if err != nil {
@@ -223,31 +222,6 @@ func (s PermitService) findCar(p models.Permit) (models.Car, error) {
 	} else {
 		return s.carService.getOne(p.CarID)
 	}
-}
-
-func (s PermitService) getAndValidateResident(desiredPermit models.Permit, permitLength int) (models.Resident, error) {
-	residents, err := s.residentRepo.SelectWhere(models.ResidentFilter{ID: util.ToPtr(desiredPermit.ResidentID)}, storage.Page{})
-	if err != nil {
-		return models.Resident{}, fmt.Errorf("error getting one from resident repo: %w", err)
-	} else if len(residents) == 0 {
-		return models.Resident{}, ResidentForPermitDNE{}
-	}
-	resident := residents[0]
-
-	// if this is an exception, there are no more checks to be performed. so return no errors
-	if desiredPermit.ExceptionReason != "" {
-		return resident, nil
-	}
-
-	if permitLength > config.MaxPermitLength {
-		return models.Resident{}, PermitTooLong{MaxDays: config.MaxPermitLength}
-	}
-
-	if resident.UnlimDays == nil || resident.AmtParkingDaysUsed == nil {
-		return models.Resident{}, fmt.Errorf("getAndValidateResident: %w", ErrResidentQuotaFieldsNil)
-	}
-
-	return resident, nil
 }
 
 func (s PermitService) validateDates(desiredPermit models.Permit) error {
