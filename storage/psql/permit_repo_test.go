@@ -177,6 +177,41 @@ func (suite *permitRepoTestSuite) TestCreate_NonOverlappingCarDates_Positive() {
 	require.NoError(suite.T(), err)
 }
 
+func (suite *permitRepoTestSuite) TestCreate_ResidentTwoActivePermits_ReturnsTooManyActivePermits() {
+	startDate := time.Now()
+	for i, lp := range []string{"txlp7", "txlp8"} {
+		plan := storage.PermitCreationPlan{
+			NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: lp, Color: "color", Make: "make", Model: "model"},
+			Permit: models.Permit{
+				ResidentID:   models.TestResident.ID,
+				LicensePlate: lp,
+				Color:        "color",
+				Make:         "make",
+				Model:        "model",
+				StartDate:    startDate,
+				EndDate:      startDate.Add(24 * time.Hour),
+			},
+		}
+		_, err := suite.database.PermitRepo().Create(plan)
+		require.NoError(suite.T(), err, "filler permit %d failed", i)
+	}
+
+	thirdPlan := storage.PermitCreationPlan{
+		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp9", Color: "color", Make: "make", Model: "model"},
+		Permit: models.Permit{
+			ResidentID:   models.TestResident.ID,
+			LicensePlate: "txlp9",
+			Color:        "color",
+			Make:         "make",
+			Model:        "model",
+			StartDate:    startDate,
+			EndDate:      startDate.Add(24 * time.Hour),
+		},
+	}
+	_, err := suite.database.PermitRepo().Create(thirdPlan)
+	require.ErrorIs(suite.T(), err, storage.ErrResidentTooManyActivePermits)
+}
+
 func (suite *permitRepoTestSuite) TestDelete_SubtractsResidentAndCarDaysAndRemovesPermit() {
 	startDate := time.Now()
 	plan := storage.PermitCreationPlan{
