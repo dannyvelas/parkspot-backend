@@ -156,20 +156,12 @@ func (s CarService) Create(actor AccessPayload, desiredCar models.Car) (models.C
 	if err := createCarValidator(desiredCar); err != nil {
 		return models.Car{}, err
 	}
-	if desiredCar.ID != "" {
-		var notFound NotFound
-		if _, err := s.getOne(desiredCar.ID); err == nil {
-			return models.Car{}, AlreadyExists{Resource: "a car with this ID: " + desiredCar.ID}
-		} else if !errors.As(err, &notFound) {
-			return models.Car{}, fmt.Errorf("carService.Create: error checking for existing car by id: %w", err)
-		}
-	}
 
 	newCar, err := s.carRepo.Create(desiredCar)
 	if errors.Is(err, storage.ErrReferenceNotFound) {
 		return models.Car{}, ResidentForCarDNE{}
 	} else if errors.Is(err, storage.ErrAlreadyExists) {
-		return models.Car{}, AlreadyExists{Resource: "a car with this licensePlate " + desiredCar.LicensePlate}
+		return models.Car{}, AlreadyExists{Resource: "a car with this ID or licensePlate"}
 	} else if err != nil {
 		return models.Car{}, fmt.Errorf("error creating car with carRepo: %w", err)
 	}
