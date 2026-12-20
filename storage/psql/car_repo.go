@@ -162,19 +162,19 @@ func (carRepo CarRepo) Delete(id string) error {
 }
 
 func insertCar(g sqlGetter, desiredCar models.Car) (models.Car, error) {
-	updateMap := make(squirrel.Eq)
+	setMap := make(squirrel.Eq)
 	if desiredCar.ID != "" {
-		updateMap["id"] = desiredCar.ID
+		setMap["id"] = desiredCar.ID
 	}
-	updateMap["resident_id"] = desiredCar.ResidentID
-	updateMap["license_plate"] = desiredCar.LicensePlate
-	updateMap["color"] = desiredCar.Color
-	updateMap["make"] = desiredCar.Make
-	updateMap["model"] = desiredCar.Model
+	setMap["resident_id"] = desiredCar.ResidentID
+	setMap["license_plate"] = desiredCar.LicensePlate
+	setMap["color"] = desiredCar.Color
+	setMap["make"] = desiredCar.Make
+	setMap["model"] = desiredCar.Model
 
 	query, args, err := stmtBuilder.
 		Insert("car").
-		SetMap(updateMap).
+		SetMap(setMap).
 		Suffix("RETURNING " + strings.Join(carColumns, ", ")).
 		ToSql()
 	if err != nil {
