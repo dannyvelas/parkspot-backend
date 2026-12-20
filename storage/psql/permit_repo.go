@@ -299,7 +299,26 @@ func (permitRepo PermitRepo) insertPermitInTx(tx *sqlx.Tx, desiredPermit models.
 }
 
 func applyPermitFilter(selector squirrel.SelectBuilder, f models.PermitFilter) (squirrel.SelectBuilder, error) {
-	selector = selector.Where(permitFilterToEq(f))
+	eq := squirrel.Eq{}
+	if f.ResidentID != nil {
+		eq["resident_id"] = *f.ResidentID
+	}
+	if f.CarID != nil {
+		eq["car_id"] = *f.CarID
+	}
+	if f.LicensePlate != nil {
+		eq["license_plate"] = *f.LicensePlate
+	}
+	if f.Color != nil {
+		eq["color"] = *f.Color
+	}
+	if f.Make != nil {
+		eq["make"] = *f.Make
+	}
+	if f.Model != nil {
+		eq["model"] = *f.Model
+	}
+	selector = selector.Where(eq)
 
 	if f.Search != "" {
 		selector = selector.Where(permitSearchAsSQL(f.Search))
@@ -353,27 +372,4 @@ func permitStatusAsSQL(status models.Status) (squirrel.Sqlizer, error) {
 		return nil, fmt.Errorf("permit_repo.permitStatusAsSQL: status %v: %w", status, storage.ErrUnsupportedStatus)
 	}
 	return whereSQL, nil
-}
-
-func permitFilterToEq(f models.PermitFilter) squirrel.Eq {
-	eq := squirrel.Eq{}
-	if f.ResidentID != nil {
-		eq["resident_id"] = *f.ResidentID
-	}
-	if f.CarID != nil {
-		eq["car_id"] = *f.CarID
-	}
-	if f.LicensePlate != nil {
-		eq["license_plate"] = *f.LicensePlate
-	}
-	if f.Color != nil {
-		eq["color"] = *f.Color
-	}
-	if f.Make != nil {
-		eq["make"] = *f.Make
-	}
-	if f.Model != nil {
-		eq["model"] = *f.Model
-	}
-	return eq
 }
