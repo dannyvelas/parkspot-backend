@@ -205,24 +205,6 @@ func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) (models.Resi
 }
 
 func applyResidentFilter(selector squirrel.SelectBuilder, f models.ResidentFilter) squirrel.SelectBuilder {
-	selector = selector.Where(residentFilterToEq(f))
-
-	if f.Search != "" {
-		selector = selector.Where(residentSearchAsSQL(f.Search))
-	}
-	return selector
-}
-
-func residentSearchAsSQL(query string) squirrel.Sqlizer {
-	lcQuery := strings.ToLower(query)
-	return squirrel.Or{
-		squirrel.Expr("LOWER(resident.id) = ?", strings.ToLower(lcQuery)),
-		squirrel.Expr("LOWER(resident.first_name) = ?", lcQuery),
-		squirrel.Expr("LOWER(resident.last_name) = ?", lcQuery),
-	}
-}
-
-func residentFilterToEq(f models.ResidentFilter) squirrel.Eq {
 	eq := squirrel.Eq{}
 	if f.ID != nil {
 		eq["id"] = *f.ID
@@ -239,5 +221,19 @@ func residentFilterToEq(f models.ResidentFilter) squirrel.Eq {
 	if f.Email != nil {
 		eq["email"] = *f.Email
 	}
-	return eq
+	selector = selector.Where(eq)
+
+	if f.Search != "" {
+		selector = selector.Where(residentSearchAsSQL(f.Search))
+	}
+	return selector
+}
+
+func residentSearchAsSQL(query string) squirrel.Sqlizer {
+	lcQuery := strings.ToLower(query)
+	return squirrel.Or{
+		squirrel.Expr("LOWER(resident.id) = ?", strings.ToLower(lcQuery)),
+		squirrel.Expr("LOWER(resident.first_name) = ?", lcQuery),
+		squirrel.Expr("LOWER(resident.last_name) = ?", lcQuery),
+	}
 }

@@ -142,7 +142,20 @@ func (visitorRepo VisitorRepo) GetOne(visitorID string) (models.Visitor, error) 
 }
 
 func applyVisitorFilter(selector squirrel.SelectBuilder, f models.VisitorFilter) (squirrel.SelectBuilder, error) {
-	selector = selector.Where(visitorFilterToEq(f))
+	eq := squirrel.Eq{}
+	if f.ID != nil {
+		eq["id"] = *f.ID
+	}
+	if f.ResidentID != nil {
+		eq["resident_id"] = *f.ResidentID
+	}
+	if f.FirstName != nil {
+		eq["first_name"] = *f.FirstName
+	}
+	if f.LastName != nil {
+		eq["last_name"] = *f.LastName
+	}
+	selector = selector.Where(eq)
 
 	if f.Search != "" {
 		selector = selector.Where(visitorSearchAsSQL(f.Search))
@@ -179,21 +192,4 @@ func visitorStatusAsSQL(status models.Status) (squirrel.Sqlizer, error) {
 		}, nil
 	}
 	return nil, fmt.Errorf("visitor_repo.visitorStatusAsSQL: status %v: %w", status, storage.ErrUnsupportedStatus)
-}
-
-func visitorFilterToEq(f models.VisitorFilter) squirrel.Eq {
-	eq := squirrel.Eq{}
-	if f.ID != nil {
-		eq["id"] = *f.ID
-	}
-	if f.ResidentID != nil {
-		eq["resident_id"] = *f.ResidentID
-	}
-	if f.FirstName != nil {
-		eq["first_name"] = *f.FirstName
-	}
-	if f.LastName != nil {
-		eq["last_name"] = *f.LastName
-	}
-	return eq
 }

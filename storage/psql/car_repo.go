@@ -193,26 +193,6 @@ func insertCar(g sqlGetter, desiredCar models.Car) (models.Car, error) {
 }
 
 func applyCarFilter(selector squirrel.SelectBuilder, f models.CarFilter) squirrel.SelectBuilder {
-	selector = selector.Where(carFilterToEq(f))
-
-	if f.Search != "" {
-		selector = selector.Where(carSearchAsSQL(f.Search))
-	}
-	return selector
-}
-
-func carSearchAsSQL(query string) squirrel.Sqlizer {
-	lcQuery := strings.ToLower(query)
-	return squirrel.Or{
-		squirrel.Expr("LOWER(car.resident_id) = ?", lcQuery),
-		squirrel.Expr("LOWER(car.license_plate) = ?", lcQuery),
-		squirrel.Expr("LOWER(car.color) = ?", lcQuery),
-		squirrel.Expr("LOWER(car.make) = ?", lcQuery),
-		squirrel.Expr("LOWER(car.model) = ?", lcQuery),
-	}
-}
-
-func carFilterToEq(f models.CarFilter) squirrel.Eq {
 	eq := squirrel.Eq{}
 	if f.ResidentID != nil {
 		eq["resident_id"] = *f.ResidentID
@@ -229,5 +209,21 @@ func carFilterToEq(f models.CarFilter) squirrel.Eq {
 	if f.Model != nil {
 		eq["model"] = *f.Model
 	}
-	return eq
+	selector = selector.Where(eq)
+
+	if f.Search != "" {
+		selector = selector.Where(carSearchAsSQL(f.Search))
+	}
+	return selector
+}
+
+func carSearchAsSQL(query string) squirrel.Sqlizer {
+	lcQuery := strings.ToLower(query)
+	return squirrel.Or{
+		squirrel.Expr("LOWER(car.resident_id) = ?", lcQuery),
+		squirrel.Expr("LOWER(car.license_plate) = ?", lcQuery),
+		squirrel.Expr("LOWER(car.color) = ?", lcQuery),
+		squirrel.Expr("LOWER(car.make) = ?", lcQuery),
+		squirrel.Expr("LOWER(car.model) = ?", lcQuery),
+	}
 }
