@@ -41,14 +41,11 @@ func (s AdminService) Update(patch models.AdminPatch) (models.Admin, error) {
 		patch.Password = util.ToPtr(string(hashBytes))
 	}
 
-	err := s.adminRepo.Update(patch)
-	if err != nil {
+	admin, err := s.adminRepo.Update(patch)
+	if errors.Is(err, storage.ErrNotFound) {
+		return models.Admin{}, NotFound{Resource: "admin"}
+	} else if err != nil {
 		return models.Admin{}, fmt.Errorf("adminService.Update: Error updating admin: %w", err)
-	}
-
-	admin, err := s.GetOne(patch.ID)
-	if err != nil {
-		return models.Admin{}, err
 	}
 
 	return admin, nil
