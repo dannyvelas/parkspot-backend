@@ -159,9 +159,9 @@
     * visitor: no race existed because no check existed at all - `VisitorService.Create` never checked resident existence, racy or otherwise, so a deleted-but-still-tokened resident creating a visitor hit the `resident_id` FK raw. Added `asConstraintViolation` to `VisitorRepo.Create` and a new `ResidentForVisitorDNE{}` variant. `Update` doesn't exist as a feature for visitors at all (despite `authz` and the README implying it does) - flagged, not built, out of scope here. Added `app/visitor_test.go`, the first app-level test file for visitors.
     * not done, by design: generalizing the transaction mechanism itself (the `dbDriver`/`sqlGetter` pattern) beyond the two call sites that actually needed it (`insertCar`/`insertPermitInTx` reused via `sqlGetter`). Two earlier attempts at the permit-creation piece were rejected for building more of that machinery than any single call site needed; every fix after that turned out not to need it at all.
 - [x] collapse `CarService.Update`/`ResidentService.update`/`PermitService.Update`'s separate `Update` call + `getOne` call into one round trip, via a `RETURNING` clause on the `UPDATE` statement (same trick `insertPermitInTx`/`insertCarInTx` already use for inserts). same pattern in all three today, so do all three together rather than just one, or they stop being consistent with each other.
-- [ ] make `CarService.Delete` and `VisitorService.Delete` only make on database query: Delete. no get one
-- [ ] make `AdminService.Update` do only one database query: `Update` which returns the admin. no get one
-- [ ] make `VisitorService.Create`, `AdminService.Create`, and `CarService.Create` only make one database query. no get one, and no re-constructing with arguments
+- [✗] make `CarService.Delete` and `VisitorService.Delete` only make on database query: Delete. no get one. the "getOne" calls are actually needed to check auth
+- [x] make `AdminService.Update` do only one database query: `Update` which returns the admin. no get one
+- [x] make `VisitorService.Create`, `AdminService.Create`, and `CarService.Create` only make one database query. no get one, and no re-constructing with arguments
 - [x] make `PermitService.Create` not have the following race conditions
   - time of check of whether a resident has two active permits is different to time of insertion
   - time of check of whether a resident has enough days is different to time of insertion
