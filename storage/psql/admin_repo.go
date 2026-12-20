@@ -3,6 +3,7 @@ package psql
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/Masterminds/squirrel"
 	"github.com/dannyvelas/parkspot-backend/models"
@@ -11,11 +12,21 @@ import (
 )
 
 type AdminRepo struct {
-	driver *sqlx.DB
+	driver       *sqlx.DB
+	adminColumns []string
 }
 
 func NewAdminRepo(driver *sqlx.DB) storage.AdminRepo {
-	return AdminRepo{driver}
+	adminColumns := []string{
+		"id",
+		"first_name",
+		"last_name",
+		"email",
+		"password",
+		"is_privileged",
+		"token_version",
+	}
+	return AdminRepo{driver, adminColumns}
 }
 
 func (adminRepo AdminRepo) GetOne(id string) (models.Admin, error) {
@@ -23,15 +34,13 @@ func (adminRepo AdminRepo) GetOne(id string) (models.Admin, error) {
 		return models.Admin{}, fmt.Errorf("admin_repo.GetOne: %w: Empty ID", storage.ErrDBInvalidArg)
 	}
 
-	const query = `
-    SELECT
-      id, first_name, last_name, email, password, is_privileged, token_version
-    FROM admin
-    WHERE LOWER(id) = LOWER($1)
-  `
+	query, args, err := stmtBuilder.Select(adminRepo.adminColumns...).From("admin").Where("LOWER(id) = LOWER(?)", id).ToSql()
+	if err != nil {
+		return models.Admin{}, fmt.Errorf("admin_repo.GetOne: %w: %v", storage.ErrDBBuildingQuery, err)
+	}
 
 	var admin admin
-	if err := adminRepo.driver.Get(&admin, query, id); err == sql.ErrNoRows {
+	if err := adminRepo.driver.Get(&admin, query, args...); err == sql.ErrNoRows {
 		return models.Admin{}, fmt.Errorf("admin_repo.GetOne: %w", storage.NewNotFound("admin"))
 	} else if err != nil {
 		return models.Admin{}, fmt.Errorf("admin_repo.GetOne: %w: %v", storage.ErrDBQueryScanOneRow, err)
@@ -40,7 +49,7 @@ func (adminRepo AdminRepo) GetOne(id string) (models.Admin, error) {
 	return admin.toModels(), nil
 }
 
-func (adminRepo AdminRepo) Update(patch models.AdminPatch) error {
+func (adminRepo AdminRepo) Update(patch models.AdminPatch) (models.Admin, error) {
 	setMap := squirrel.Eq{}
 	if patch.FirstName != nil {
 		setMap["first_name"] = *patch.FirstName
@@ -57,19 +66,28 @@ func (adminRepo AdminRepo) Update(patch models.AdminPatch) error {
 	if patch.IsPrivileged != nil {
 		setMap["is_privileged"] = *patch.IsPrivileged
 	}
-	adminUpdate := stmtBuilder.Update("admin").SetMap(setMap)
 
-	query, args, err := adminUpdate.Where("admin.id = ?", patch.ID).ToSql()
+	query, args, err := stmtBuilder.
+		Update("admin").
+		SetMap(setMap).
+		Where("admin.id = ?", patch.ID).
+		Suffix("RETURNING " + strings.Join(adminRepo.adminColumns, ", ")).
+		ToSql()
 	if err != nil {
-		return fmt.Errorf("admin_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
+		return models.Admin{}, fmt.Errorf("admin_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	_, err = adminRepo.driver.Exec(query, args...)
-	if err != nil {
-		return fmt.Errorf("admin_repo.Update: %w: %v", storage.ErrDBExec, err)
+	row := admin{}
+	if err := adminRepo.driver.Get(&row, query, args...); err == sql.ErrNoRows {
+		return models.Admin{}, fmt.Errorf("admin_repo.Update: %w", storage.NewNotFound("admin"))
+	} else if err != nil {
+		if translated, ok := asConstraintViolation(err); ok {
+			return models.Admin{}, fmt.Errorf("admin_repo.Update: %w", translated)
+		}
+		return models.Admin{}, fmt.Errorf("admin_repo.Update: %w: %v", storage.ErrDBExec, err)
 	}
 
-	return nil
+	return row.toModels(), nil
 }
 
 func (adminRepo AdminRepo) IncrementTokenVersion(id string) error {
@@ -93,7 +111,7 @@ func (adminRepo AdminRepo) Create(desiredAdmin models.Admin) (models.Admin, erro
 			"password":      desiredAdmin.Password,
 			"is_privileged": desiredAdmin.IsPrivileged,
 		}).
-		Suffix("RETURNING id, first_name, last_name, email, password, is_privileged, token_version").
+		Suffix("RETURNING " + strings.Join(adminRepo.adminColumns, ", ")).
 		ToSql()
 	if err != nil {
 		return models.Admin{}, fmt.Errorf("admin_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
