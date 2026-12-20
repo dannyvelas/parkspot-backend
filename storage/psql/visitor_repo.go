@@ -12,13 +12,12 @@ import (
 )
 
 type VisitorRepo struct {
-	driver        *sqlx.DB
-	visitorSelect squirrel.SelectBuilder
-	countSelect   squirrel.SelectBuilder
+	driver         *sqlx.DB
+	visitorColumns []string
 }
 
 func NewVisitorRepo(driver *sqlx.DB) storage.VisitorRepo {
-	visitorSelect := stmtBuilder.Select(
+	visitorColumns := []string{
 		"id",
 		"resident_id",
 		"first_name",
@@ -26,18 +25,17 @@ func NewVisitorRepo(driver *sqlx.DB) storage.VisitorRepo {
 		"relationship",
 		"access_start",
 		"access_end",
-	).From("visitor")
-	countSelect := stmtBuilder.Select("count(*)").From("visitor")
+	}
 
 	return VisitorRepo{
-		driver:        driver,
-		visitorSelect: visitorSelect,
-		countSelect:   countSelect,
+		driver:         driver,
+		visitorColumns: visitorColumns,
 	}
 }
 
 func (visitorRepo VisitorRepo) SelectWhere(visitorFilter models.VisitorFilter, page storage.Page) ([]models.Visitor, error) {
-	selector, err := applyVisitorFilter(visitorRepo.visitorSelect, visitorFilter)
+	visitorSelect := stmtBuilder.Select(visitorRepo.visitorColumns...).From("visitor")
+	selector, err := applyVisitorFilter(visitorSelect, visitorFilter)
 	if err != nil {
 		return nil, fmt.Errorf("visitor_repo.SelectWhere: %w", err)
 	}
@@ -57,7 +55,8 @@ func (visitorRepo VisitorRepo) SelectWhere(visitorFilter models.VisitorFilter, p
 }
 
 func (visitorRepo VisitorRepo) SelectCountWhere(visitorFilter models.VisitorFilter) (int, error) {
-	selector, err := applyVisitorFilter(visitorRepo.countSelect, visitorFilter)
+	countSelect := stmtBuilder.Select("count(*)").From("visitor")
+	selector, err := applyVisitorFilter(countSelect, visitorFilter)
 	if err != nil {
 		return 0, fmt.Errorf("visitor_repo.SelectCountWhere: %w", err)
 	}
@@ -75,7 +74,7 @@ func (visitorRepo VisitorRepo) SelectCountWhere(visitorFilter models.VisitorFilt
 	return totalAmount, nil
 }
 
-func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (string, error) {
+func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (models.Visitor, error) {
 	accessEnd := sql.NullInt64{}
 	if desiredVisitor.AccessEnd != nil {
 		accessEnd = sql.NullInt64{Int64: desiredVisitor.AccessEnd.Unix(), Valid: true}
@@ -91,21 +90,21 @@ func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (string, er
 			"access_start": desiredVisitor.AccessStart.Unix(),
 			"access_end":   accessEnd,
 		}).
-		Suffix("RETURNING visitor.id").
+		Suffix("RETURNING " + strings.Join(visitorRepo.visitorColumns, ", ")).
 		ToSql()
 	if err != nil {
-		return "", fmt.Errorf("visitor_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
+		return models.Visitor{}, fmt.Errorf("visitor_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	var visitorID string
-	if err := visitorRepo.driver.Get(&visitorID, query, args...); err != nil {
+	row := visitor{}
+	if err := visitorRepo.driver.Get(&row, query, args...); err != nil {
 		if translated, ok := asConstraintViolation(err); ok {
-			return "", fmt.Errorf("visitor_repo.Create: %w", translated)
+			return models.Visitor{}, fmt.Errorf("visitor_repo.Create: %w", translated)
 		}
-		return "", fmt.Errorf("visitor_repo.Create: %w: %v", storage.ErrDBExec, err)
+		return models.Visitor{}, fmt.Errorf("visitor_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 
-	return visitorID, nil
+	return row.toModels(), nil
 }
 
 func (visitorRepo VisitorRepo) Delete(visitorID string) error {
@@ -126,7 +125,8 @@ func (visitorRepo VisitorRepo) Delete(visitorID string) error {
 }
 
 func (visitorRepo VisitorRepo) GetOne(visitorID string) (models.Visitor, error) {
-	query, args, err := visitorRepo.visitorSelect.Where("visitor.id = $1", visitorID).ToSql()
+	visitorSelect := stmtBuilder.Select(visitorRepo.visitorColumns...).From("visitor")
+	query, args, err := visitorSelect.Where("visitor.id = $1", visitorID).ToSql()
 	if err != nil {
 		return models.Visitor{}, fmt.Errorf("visitor_repo.GetOne: %w: %v", storage.ErrDBBuildingQuery, err)
 	}

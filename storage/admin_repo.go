@@ -8,6 +8,6 @@ type AdminRepo interface {
 	GetOne(id string) (models.Admin, error)
 	Update(patch models.AdminPatch) error
 	IncrementTokenVersion(id string) error
-	Create(desiredAdmin models.Admin) error
+	Create(desiredAdmin models.Admin) (models.Admin, error)
 	Delete(id string) error
 }

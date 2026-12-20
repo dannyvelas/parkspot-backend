@@ -107,11 +107,11 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 
 	permit := plan.Permit
 	if plan.NewCar != nil {
-		carID, err := insertCar(tx, *plan.NewCar)
+		newCar, err := insertCar(tx, *plan.NewCar)
 		if err != nil {
 			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", err)
 		}
-		permit.CarID = carID
+		permit.CarID = newCar.ID
 	} else {
 		permit.CarID = plan.ExistingCarID
 	}
