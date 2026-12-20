@@ -79,14 +79,9 @@ func (s AdminService) Create(desiredAdmin models.Admin) (models.Admin, error) {
 	hashString := string(hashBytes)
 
 	desiredAdmin.Password = hashString
-	err = s.adminRepo.Create(desiredAdmin)
+	createdAdmin, err := s.adminRepo.Create(desiredAdmin)
 	if err != nil {
 		return models.Admin{}, fmt.Errorf("admin_service.createAdmin: Error querying adminRepo: %w", err)
-	}
-
-	createdAdmin, err := s.GetOne(desiredAdmin.ID)
-	if err != nil {
-		return models.Admin{}, fmt.Errorf("error getting admin which was just created: %w", err)
 	}
 
 	return createdAdmin, nil

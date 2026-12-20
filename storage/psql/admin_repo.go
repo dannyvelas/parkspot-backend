@@ -82,7 +82,7 @@ func (adminRepo AdminRepo) IncrementTokenVersion(id string) error {
 	return nil
 }
 
-func (adminRepo AdminRepo) Create(desiredAdmin models.Admin) error {
+func (adminRepo AdminRepo) Create(desiredAdmin models.Admin) (models.Admin, error) {
 	query, args, err := stmtBuilder.
 		Insert("admin").
 		SetMap(squirrel.Eq{
@@ -92,16 +92,19 @@ func (adminRepo AdminRepo) Create(desiredAdmin models.Admin) error {
 			"email":         desiredAdmin.Email,
 			"password":      desiredAdmin.Password,
 			"is_privileged": desiredAdmin.IsPrivileged,
-		}).ToSql()
+		}).
+		Suffix("RETURNING id, first_name, last_name, email, password, is_privileged, token_version").
+		ToSql()
 	if err != nil {
-		return fmt.Errorf("admin_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
+		return models.Admin{}, fmt.Errorf("admin_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	if _, err := adminRepo.driver.Exec(query, args...); err != nil {
-		return fmt.Errorf("admin_repo.Create: %w: %v", storage.ErrDBExec, err)
+	row := admin{}
+	if err := adminRepo.driver.Get(&row, query, args...); err != nil {
+		return models.Admin{}, fmt.Errorf("admin_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 
-	return nil
+	return row.toModels(), nil
 }
 
 func (adminRepo AdminRepo) Delete(id string) error {

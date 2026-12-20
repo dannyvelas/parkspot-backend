@@ -165,7 +165,7 @@ func (s CarService) Create(actor AccessPayload, desiredCar models.Car) (models.C
 		}
 	}
 
-	carID, err := s.carRepo.Create(desiredCar)
+	newCar, err := s.carRepo.Create(desiredCar)
 	if errors.Is(err, storage.ErrReferenceNotFound) {
 		return models.Car{}, ResidentForCarDNE{}
 	} else if errors.Is(err, storage.ErrAlreadyExists) {
@@ -174,6 +174,5 @@ func (s CarService) Create(actor AccessPayload, desiredCar models.Car) (models.C
 		return models.Car{}, fmt.Errorf("error creating car with carRepo: %w", err)
 	}
 
-	newCar := models.NewCar(carID, desiredCar.ResidentID, desiredCar.LicensePlate, desiredCar.Color, desiredCar.Make, desiredCar.Model, 0)
 	return newCar, nil
 }
