@@ -109,36 +109,39 @@ func (residentRepo ResidentRepo) IncrementTokenVersion(id string) error {
 	return nil
 }
 
-func (residentRepo ResidentRepo) Create(resident models.Resident) error {
+func (residentRepo ResidentRepo) Create(desiredResident models.Resident) (models.Resident, error) {
 	// cast *resident.UnlimDays to bool
 	unlimDays := false
-	if resident.UnlimDays != nil {
-		unlimDays = *resident.UnlimDays
+	if desiredResident.UnlimDays != nil {
+		unlimDays = *desiredResident.UnlimDays
 	}
 
 	query, args, err := stmtBuilder.
 		Insert("resident").
 		SetMap(squirrel.Eq{
-			"id":         resident.ID,
-			"first_name": resident.FirstName,
-			"last_name":  resident.LastName,
-			"phone":      resident.Phone,
-			"email":      resident.Email,
-			"password":   resident.Password,
+			"id":         desiredResident.ID,
+			"first_name": desiredResident.FirstName,
+			"last_name":  desiredResident.LastName,
+			"phone":      desiredResident.Phone,
+			"email":      desiredResident.Email,
+			"password":   desiredResident.Password,
 			"unlim_days": unlimDays,
-		}).ToSql()
+		}).
+		Suffix("RETURNING " + strings.Join(residentRepo.residentColumns, ", ")).
+		ToSql()
 	if err != nil {
-		return fmt.Errorf("resident_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
+		return models.Resident{}, fmt.Errorf("resident_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	if _, err := residentRepo.driver.Exec(query, args...); err != nil {
+	row := resident{}
+	if err := residentRepo.driver.Get(&row, query, args...); err != nil {
 		if translated, ok := asConstraintViolation(err); ok {
-			return fmt.Errorf("resident_repo.Create: %w", translated)
+			return models.Resident{}, fmt.Errorf("resident_repo.Create: %w", translated)
 		}
-		return fmt.Errorf("resident_repo.Create: %w: %v", storage.ErrDBExec, err)
+		return models.Resident{}, fmt.Errorf("resident_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 
-	return nil
+	return row.toModels(), nil
 }
 
 func (residentRepo ResidentRepo) Delete(residentID string) error {

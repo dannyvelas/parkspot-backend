@@ -32,7 +32,7 @@ func (suite *permitRepoTestSuite) SetupSuite() {
 	suite.container = container
 	suite.database = database
 
-	if err := database.ResidentRepo().Create(models.TestResident); err != nil {
+	if _, err := database.ResidentRepo().Create(models.TestResident); err != nil {
 		suite.TearDownSuite()
 		suite.T().Fatalf("tearing down because failed to create resident: %v", err)
 	}
