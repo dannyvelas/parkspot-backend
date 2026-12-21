@@ -119,6 +119,9 @@ func (adminRepo AdminRepo) Create(desiredAdmin models.Admin) (models.Admin, erro
 
 	row := admin{}
 	if err := adminRepo.driver.Get(&row, query, args...); err != nil {
+		if translated, ok := asConstraintViolation(err); ok {
+			return models.Admin{}, fmt.Errorf("admin_repo.Create: %w", translated)
+		}
 		return models.Admin{}, fmt.Errorf("admin_repo.Create: %w: %v", storage.ErrDBExec, err)
 	}
 

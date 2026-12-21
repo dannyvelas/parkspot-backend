@@ -75,8 +75,7 @@ func (suite *permitTestSuite) SetupSuite() {
 }
 
 func (suite *permitTestSuite) TearDownSuite() {
-	err := suite.container.Terminate(context.Background())
-	if err != nil {
+	if err := suite.container.Terminate(context.Background()); err != nil {
 		require.NoError(suite.T(), fmt.Errorf("error tearing down container: %v", err))
 	}
 }
