@@ -65,11 +65,11 @@ func (residentRepoMock *ResidentRepoMock) IncrementTokenVersion(id string) error
 	return nil
 }
 
-func (residentRepoMock *ResidentRepoMock) Create(resident models.Resident) error {
+func (residentRepoMock *ResidentRepoMock) Create(resident models.Resident) (models.Resident, error) {
 	if i := util.Find(residentRepoMock.residents, func(r models.Resident) bool {
 		return r.ID == resident.ID || r.Email == resident.Email
 	}); i >= 0 {
-		return NewAlreadyExists("resident id or email")
+		return models.Resident{}, NewAlreadyExists("resident id or email")
 	}
 
 	// cast *resident.UnlimDays to bool
@@ -79,7 +79,7 @@ func (residentRepoMock *ResidentRepoMock) Create(resident models.Resident) error
 
 	residentRepoMock.residents = append(residentRepoMock.residents, resident)
 
-	return nil
+	return resident, nil
 }
 
 func (residentRepoMock *ResidentRepoMock) Delete(id string) error {

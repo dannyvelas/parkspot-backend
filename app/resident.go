@@ -134,18 +134,14 @@ func (s ResidentService) Create(actor AccessPayload, desiredRes models.Resident)
 		return models.Resident{}, fmt.Errorf("resident_service.createResident: error generating hash: %v", err)
 	}
 	hashString := string(hashBytes)
-
 	desiredRes.Password = hashString
-	if err := s.residentRepo.Create(desiredRes); errors.Is(err, storage.ErrAlreadyExists) {
+
+	resident, err := s.residentRepo.Create(desiredRes)
+	if errors.Is(err, storage.ErrAlreadyExists) {
 		return models.Resident{}, AlreadyExists{Resource: "a resident with this ID or email"}
 	} else if err != nil {
 		return models.Resident{}, fmt.Errorf("resident_service.createResident: Error querying residentRepo: %w", err)
 	}
 
-	createdRes, err := s.getOne(desiredRes.ID)
-	if err != nil {
-		return models.Resident{}, fmt.Errorf("error getting resident which was just created: %w", err)
-	}
-
-	return createdRes, nil
+	return resident, nil
 }
