@@ -60,15 +60,6 @@ func (s AdminService) Create(desiredAdmin models.Admin) (models.Admin, error) {
 		return models.Admin{}, err
 	}
 
-	// make sure admin doesn't already exist
-	if _, err := s.adminRepo.GetOne(desiredAdmin.ID); err != nil && !errors.Is(err, storage.ErrNotFound) {
-		return models.Admin{}, fmt.Errorf("admin_service.createAdmin: error getting admin by id: %w", err)
-	} else if err == nil {
-		return models.Admin{}, AlreadyExists{Resource: "an admin with ID: " + desiredAdmin.ID}
-	}
-
-	// TODO: check for duplicate email here
-
 	hashBytes, err := bcrypt.GenerateFromPassword([]byte(desiredAdmin.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return models.Admin{}, fmt.Errorf("admin_service.create: error generating hash: %v", err)
@@ -77,8 +68,10 @@ func (s AdminService) Create(desiredAdmin models.Admin) (models.Admin, error) {
 
 	desiredAdmin.Password = hashString
 	createdAdmin, err := s.adminRepo.Create(desiredAdmin)
-	if err != nil {
-		return models.Admin{}, fmt.Errorf("admin_service.createAdmin: Error querying adminRepo: %w", err)
+	if errors.Is(err, storage.ErrAlreadyExists) {
+		return models.Admin{}, AlreadyExists{Resource: "an admin with this ID or email"}
+	} else if err != nil {
+		return models.Admin{}, fmt.Errorf("admin_service.create: Error querying adminRepo: %w", err)
 	}
 
 	return createdAdmin, nil
