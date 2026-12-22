@@ -111,7 +111,6 @@
   - What requests are the most popular? is it editing permits? creating permits? adding visitors? creating cars? resetting passwords?
 - [x] create grafana dashboard with metrics above
 - [x] add alerts for errors from the outside. not just errors that we detect in code (e.g. alerts like api.park-spot.co is down, or file wasn't created etc)
-- [ ] i think the quota_ledger design needs another look. admins should be able to set a given resident's days to an exact number, instead of saying +5 days, -4 days or whatever.
 - [✗] decide if we should actually follow the go convention of making errors start with Err. right now all structs that implement the app.Expected sealed interface dont start with "Err", the structs that implment ApiErr don't start with Err, and the "NotFound" error in storage doesn't start with "Err". it seems like only unexpected start with Err. maybe this is the convention we want. i dont know. just decide if to keep or to make everything start with Err.
   - decided not to. Apparently sentinel errors are the only ones that need to start with `Err`. errors that carry data as a struct dont need to. so, as-is, i'm already following convention. well, technically, errors that carry data are actually supposed to end with the word `Error`, and i dont follow that. but i think it's fine.
 - [x] decide if we should:
@@ -167,21 +166,26 @@
   it doesn't really matter. this would be the same exact result in the database if both operations happened sequentially. Specifically if request `B` happened, and once it's done, request `A` happened. doing this might make repo code less complicated. why have something live in the storage layer when it can live in the app layer? honestly not sure. perhaps it's better as-is. decide first.
 - [ ] make the `Create` function in `app/permit.go` send a variant type to `permit_repo.Create()` like `ExistingCar{ID: "..."} | NewCar{LicensePlate: "...", Color,...}`. instead of making it check `plan.Permit.CarID` for emptiness
 - [ ] make the `createPermit` function in `api/permit_handler.go` send a variant type to `permitService.Create()` like `ExistingCar{ID: "..."} | NewCar{LicensePlate: "...", Color,...}`. instead of making it check `Permit.CarID` for emptiness
-- [ ] right now there could be this worst-case scenario:
+- [✗] right now there could be this worst-case scenario:
       - request `A` comes in to create a car with license plate `ABC`
       - request `B` comes in to create a permit for license plate `ABC`
       - `B` checks if car exists, it sees that it doesn't
       - `A` creates car
       - `B` creates car before creating license plate but then fails because it sees that car already exists
       thinking of just moving this logic (which checks if a given car already exists) into `Create()` function in `storage/psql/permit_repo.go`. that way, it can happen atomically with permit creation. small consideration: if the "app" package receives a `desiredCar` where `{CarID: "", LicensePlate: "ABC"...}`,it's possible that a car with license plate `"ABC"` already exists in the database. if so, then it wouldn't make sense for "app" to validate the fields of this `desiredCar` because no new car would be created. Presumably the associated car was already vetted. However, since this TODO item would be removing the logic of querying the database, the "app" code can't know. so i'm deciding as a rule that if "`permitService`" ever receives a `desiredCar` without a `CarID` but every other field, it should validate the entire car, assuming the worst - that the car would be created. better for it to be wrong and validate fields that wouldn't even be used, than for it to not validate when it should've because the car is being created.
+    - decided not to do this. see `notes/vault/potential-data-races-that-might-make-permit-creation-fail.md`
 - [ ] probably make repo functions free functions that can call eachother
+- [ ] remove carID column from permit
+- [ ] removing parking days counting for cars
+- [ ] switch from BIGINT to TIMESTAMPTZ
+- [ ] check how this codebase might look different if we used clojure. could it have helped us avoid duplication problems, like the fact that we forgot to add a check for "all patch fields empty" at the top of the admin "Update" function?
+- [ ] i think the quota_ledger design needs another look. admins should be able to set a given resident's days to an exact number, instead of saying +5 days, -4 days or whatever.
 - [ ] make emails from uptime actually page me to wake me up in the middle of the night
 - [ ] figure out some way to trigger a banner on parkspot if it seems like it is down or having an incident
 - [ ] call james to figure out how we can give security a way to determine whether its true that the app is up or down
 - [x] start using require in resident\_test
 - [✗] move visitor tests from `api/` to `app/`, if test does not focus on any HTTP-related logic. wont do: nothing to move
 - [✗] probably use docker-compose to initialize test container in app/test\_helpers.go. right now, each test creates its own throwaway docker container on its own port. this allows the tests of multiple packages to run in parallel. if we use docker-compose, they will all collide on the same port
-- [ ] switch from BIGINT to TIMESTAMPTZ
 - [ ] persist last sign-in time for residents/admins (e.g. `last_sign_in_at` on `resident`/`admin`, updated on login) for security monitoring and audit purposes
 - [x] remove prodmigration stuff from makefile and add a new entry entrypoint to this project that runs go-lang migrate internally. that way whatever server runs this doesn't need to have the golang-migrate binary
 - [ ] a permit being created in the middle of a container being evicted because of a new deployment, will follow-through being created
