@@ -44,6 +44,8 @@ func (s AdminService) Update(patch models.AdminPatch) (models.Admin, error) {
 	admin, err := s.adminRepo.Update(patch)
 	if errors.Is(err, storage.ErrNotFound) {
 		return models.Admin{}, NotFound{Resource: "admin"}
+	} else if errors.Is(err, storage.ErrAlreadyExists) {
+		return models.Admin{}, AlreadyExists{Resource: "an admin with this ID or email"}
 	} else if err != nil {
 		return models.Admin{}, fmt.Errorf("adminService.Update: Error updating admin: %w", err)
 	}
