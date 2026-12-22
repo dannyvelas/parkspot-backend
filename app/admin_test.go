@@ -75,6 +75,16 @@ func (suite *adminTestSuite) TestCreate_AdminDuplicateEmail_Negative() {
 	suite.Contains(got.Resource, "ID or email")
 }
 
+func (suite *adminTestSuite) TestUpdate_AllEditFieldsEmpty_Negative() {
+	patch := models.AdminPatch{ID: "B0000000"}
+
+	_, err := suite.adminService.Update(patch)
+	require.NotNil(suite.T(), err, "successfully updated admin with all empty fields when it shouldn't have")
+
+	var got AllEditFieldsEmpty
+	require.ErrorAs(suite.T(), err, &got, "unexpected error: %v", err)
+}
+
 func (suite *adminTestSuite) TestCreate_AdminDuplicateID_Negative() {
 	admin1 := models.Admin{
 		ID:        "B0000000",

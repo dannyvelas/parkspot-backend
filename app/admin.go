@@ -32,6 +32,11 @@ func (s AdminService) GetOne(id string) (models.Admin, error) {
 }
 
 func (s AdminService) Update(patch models.AdminPatch) (models.Admin, error) {
+	if patch.FirstName == nil && patch.LastName == nil && patch.Email == nil &&
+		patch.Password == nil && patch.IsPrivileged == nil {
+		return models.Admin{}, AllEditFieldsEmpty{Fields: "firstName, lastName, email, password, isPrivileged"}
+	}
+
 	// if a password is being changed, make sure it is hashed before setting it in db
 	if patch.Password != nil {
 		hashBytes, err := bcrypt.GenerateFromPassword([]byte(*patch.Password), bcrypt.DefaultCost)
