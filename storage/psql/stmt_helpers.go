@@ -1,7 +1,9 @@
 package psql
 
 import (
+	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/Masterminds/squirrel"
 	"github.com/dannyvelas/parkspot-backend/storage"
@@ -10,8 +12,7 @@ import (
 
 var stmtBuilder = squirrel.StatementBuilder.PlaceholderFormat(squirrel.Dollar)
 
-// sqlGetter is satisfied by both *sqlx.DB and *sqlx.Tx, so it can be a driver outside of a txn
-// or the txn itself
+// sqlGetter is satisfied by both *sqlx.DB and *sqlx.Tx, so it can be a driver outside of a txn or the txn itself
 type sqlGetter interface {
 	Get(dest any, query string, args ...any) error
 }
@@ -23,15 +24,26 @@ func orderByID(reversed bool) string {
 	return "id ASC"
 }
 
-// applyPage applies ordering and pagination to selector. Every repo's SelectWhere
-// uses this; orderBy is explicit per call site since not every repo orders by id
-// (resident_repo.go orders by first_name, ignoring page.Reversed).
+// applyPage applies ordering and pagination to selector
 func applyPage(selector squirrel.SelectBuilder, page storage.Page, orderBy string) squirrel.SelectBuilder {
 	selector = selector.OrderBy(orderBy)
 	if page.Limit > 0 {
 		selector = selector.Limit(uint64(page.Limit))
 	}
 	return selector.Offset(uint64(page.Offset))
+}
+
+// scanReturning executes an INSERT/UPDATE ... RETURNING query and scans its single row into T, translating errors
+func scanReturning[T any](g sqlGetter, query string, args []any, resource string, notFoundOnNoRows bool) (T, error) {
+	var row T
+	if err := g.Get(&row, query, args...); err == sql.ErrNoRows && notFoundOnNoRows {
+		return row, storage.NewNotFound(resource)
+	} else if translated, ok := asConstraintViolation(err); ok {
+		return row, translated
+	} else if err != nil {
+		return row, fmt.Errorf("%w: %v", storage.ErrDBExec, err)
+	}
+	return row, nil
 }
 
 func asConstraintViolation(err error) (translated error, ok bool) {
