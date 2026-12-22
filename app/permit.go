@@ -209,7 +209,7 @@ func (s PermitService) buildPermitCreationPlan(p models.Permit, permitLength int
 
 func (s PermitService) findCar(p models.Permit) (models.Car, error) {
 	if p.CarID == "" {
-		return s.carService.GetOneByLicensePlate(p.LicensePlate)
+		return s.carService.GetOneByLicensePlate(p.ResidentID, p.LicensePlate)
 	} else {
 		return s.carService.getOne(p.CarID)
 	}

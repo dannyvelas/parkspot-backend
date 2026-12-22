@@ -46,6 +46,11 @@ func (suite *carTestSuite) SetupSuite() {
 		suite.TearDownSuite()
 		suite.T().Fatalf("tearing down because failed to create resident: %v", err)
 	}
+	// a second resident, used by tests that need to prove behavior is scoped per-resident
+	if _, err := residentService.Create(testActor, models.TestResidentUnlimDays); err != nil {
+		suite.TearDownSuite()
+		suite.T().Fatalf("tearing down because failed to create second resident: %v", err)
+	}
 
 	suite.carService = NewCarService(database.CarRepo())
 }
@@ -166,6 +171,17 @@ func (suite *carTestSuite) TestCreate_CarRepeatLP_Negative() {
 
 	var got AlreadyExists
 	require.ErrorAs(suite.T(), err, &got, "error is expected to be one of already exists")
+}
+
+func (suite *carTestSuite) TestCreate_CarRepeatLP_DifferentResident_Positive() {
+	prevExistingCar := models.NewCar("", models.TestResident.ID, "lp1", "color", "make", "model", 0)
+	if _, err := suite.carService.Create(testActor, prevExistingCar); err != nil {
+		require.NoError(suite.T(), fmt.Errorf("error creating test car before running test: %v", err))
+	}
+
+	carWithSameLPDifferentResident := models.NewCar("", models.TestResidentUnlimDays.ID, "lp1", "color", "make", "model", 0)
+	_, err := suite.carService.Create(testActor, carWithSameLPDifferentResident)
+	require.NoError(suite.T(), err, "a different resident should be able to create a car with a licensePlate already used by another resident")
 }
 
 func (suite *carTestSuite) TestCreate_ResidentDNE_Negative() {

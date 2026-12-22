@@ -6,7 +6,7 @@ import (
 
 type CarRepo interface {
 	GetOne(id string) (models.Car, error)
-	GetOneByLicensePlate(licensePlate string) (models.Car, error)
+	GetOneByLicensePlate(residentID, licensePlate string) (models.Car, error)
 	SelectWhere(carFilter models.CarFilter, page Page) ([]models.Car, error)
 	SelectCountWhere(carFilter models.CarFilter) (int, error)
 	Create(desiredCar models.Car) (models.Car, error)
