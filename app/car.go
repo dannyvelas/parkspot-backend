@@ -73,8 +73,8 @@ func (s CarService) getOne(id string) (models.Car, error) {
 	return car, nil
 }
 
-func (s CarService) GetOneByLicensePlate(licensePlate string) (models.Car, error) {
-	car, err := s.carRepo.GetOneByLicensePlate(licensePlate)
+func (s CarService) GetOneByLicensePlate(residentID, licensePlate string) (models.Car, error) {
+	car, err := s.carRepo.GetOneByLicensePlate(residentID, licensePlate)
 	if errors.Is(err, storage.ErrNotFound) {
 		return models.Car{}, NotFound{Resource: "car"}
 	} else if err != nil {

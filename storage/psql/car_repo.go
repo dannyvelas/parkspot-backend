@@ -45,8 +45,9 @@ func (carRepo CarRepo) GetOne(id string) (models.Car, error) {
 	return car.toModels(), nil
 }
 
-func (carRepo CarRepo) GetOneByLicensePlate(licensePlate string) (models.Car, error) {
-	query, args, err := stmtBuilder.Select(carColumns...).From("car").Where("car.license_plate = $1", licensePlate).ToSql()
+func (carRepo CarRepo) GetOneByLicensePlate(residentID, licensePlate string) (models.Car, error) {
+	query, args, err := stmtBuilder.Select(carColumns...).From("car").
+		Where("car.resident_id = $1 AND car.license_plate = $2", residentID, licensePlate).ToSql()
 	if err != nil {
 		return models.Car{}, fmt.Errorf("car_repo.GetOneByLicensePlate: %w: %v", storage.ErrDBBuildingQuery, err)
 	}

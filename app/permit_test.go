@@ -141,30 +141,29 @@ func (suite *permitTestSuite) TestCreate_CarTwoActivePermits() {
 }
 
 func (suite *permitTestSuite) TestCreate_SameLicensePlateDifferentResident_Positive() {
-	sharedCarFields := models.Permit{LicensePlate: "sharedLP", Color: "color", Make: "make", Model: "model"}
-
 	residentAPermit := activeFor24Hrs(models.Permit{
 		ResidentID:   models.TestResident.ID,
-		LicensePlate: sharedCarFields.LicensePlate,
-		Color:        sharedCarFields.Color,
-		Make:         sharedCarFields.Make,
-		Model:        sharedCarFields.Model,
+		LicensePlate: "sharedLP",
+		Color:        "colorA",
+		Make:         "makeA",
+		Model:        "modelA",
 	}, 0)
-	_, err := suite.permitService.Create(testActor, residentAPermit)
+	createdAPermit, err := suite.permitService.Create(testActor, residentAPermit)
 	require.NoError(suite.T(), err, "failed creating permit for resident A")
 
-	// give resident B's permit a start date well after resident A's permit ends,
-	// so this test is only about whether a duplicate car by licensePlate is allowed,
-	// not about whether two residents can have active permits for the same car at the same time
 	residentBPermit := activeFor24Hrs(models.Permit{
 		ResidentID:   models.TestResidentUnlimDays.ID,
-		LicensePlate: sharedCarFields.LicensePlate,
-		Color:        sharedCarFields.Color,
-		Make:         sharedCarFields.Make,
-		Model:        sharedCarFields.Model,
+		LicensePlate: "sharedLP",
+		Color:        "colorB",
+		Make:         "makeB",
+		Model:        "modelB",
 	}, 48)
-	_, err = suite.permitService.Create(testActor, residentBPermit)
+	createdBPermit, err := suite.permitService.Create(testActor, residentBPermit)
 	require.NoError(suite.T(), err, "resident B should be able to create a permit for a car with the same licensePlate as resident A's car")
+	require.Equal(suite.T(), "colorB", createdBPermit.Color, "resident B's permit should reflect resident B's own car fields, not resident A's")
+	require.Equal(suite.T(), "makeB", createdBPermit.Make, "resident B's permit should reflect resident B's own car fields, not resident A's")
+	require.Equal(suite.T(), "modelB", createdBPermit.Model, "resident B's permit should reflect resident B's own car fields, not resident A's")
+	require.NotEqual(suite.T(), createdAPermit.CarID, createdBPermit.CarID, "resident B should get their own car row, not resident A's")
 }
 
 func (suite *permitTestSuite) TestCreate_NonexistentCarID_Negative() {
@@ -222,10 +221,7 @@ func (suite *permitTestSuite) fillResidentDays(residentID, licensePlatePrefix st
 
 	var createdIDs []int
 	for i := 0; remaining > 0; i++ {
-		length := remaining
-		if length > config.MaxPermitLength {
-			length = config.MaxPermitLength
-		}
+		length := min(remaining, config.MaxPermitLength)
 
 		filler := models.Permit{
 			ResidentID:   residentID,
