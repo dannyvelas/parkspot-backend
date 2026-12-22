@@ -133,12 +133,9 @@ func (residentRepo ResidentRepo) Create(desiredResident models.Resident) (models
 		return models.Resident{}, fmt.Errorf("resident_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	row := resident{}
-	if err := residentRepo.driver.Get(&row, query, args...); err != nil {
-		if translated, ok := asConstraintViolation(err); ok {
-			return models.Resident{}, fmt.Errorf("resident_repo.Create: %w", translated)
-		}
-		return models.Resident{}, fmt.Errorf("resident_repo.Create: %w: %v", storage.ErrDBExec, err)
+	row, err := scanReturning[resident](residentRepo.driver, query, args, "resident", false)
+	if err != nil {
+		return models.Resident{}, fmt.Errorf("resident_repo.Create: %w", err)
 	}
 
 	return row.toModels(), nil
@@ -194,14 +191,9 @@ func (residentRepo ResidentRepo) Update(patch models.ResidentPatch) (models.Resi
 		return models.Resident{}, fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	row := resident{}
-	if err := residentRepo.driver.Get(&row, query, args...); err == sql.ErrNoRows {
-		return models.Resident{}, fmt.Errorf("resident_repo.Update: %w", storage.NewNotFound("resident"))
-	} else if err != nil {
-		if translated, ok := asConstraintViolation(err); ok {
-			return models.Resident{}, fmt.Errorf("resident_repo.Update: %w", translated)
-		}
-		return models.Resident{}, fmt.Errorf("resident_repo.Update: %w: %v", storage.ErrDBExec, err)
+	row, err := scanReturning[resident](residentRepo.driver, query, args, "resident", true)
+	if err != nil {
+		return models.Resident{}, fmt.Errorf("resident_repo.Update: %w", err)
 	}
 
 	return row.toModels(), nil

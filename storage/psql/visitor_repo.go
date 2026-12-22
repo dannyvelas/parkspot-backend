@@ -96,12 +96,9 @@ func (visitorRepo VisitorRepo) Create(desiredVisitor models.Visitor) (models.Vis
 		return models.Visitor{}, fmt.Errorf("visitor_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	row := visitor{}
-	if err := visitorRepo.driver.Get(&row, query, args...); err != nil {
-		if translated, ok := asConstraintViolation(err); ok {
-			return models.Visitor{}, fmt.Errorf("visitor_repo.Create: %w", translated)
-		}
-		return models.Visitor{}, fmt.Errorf("visitor_repo.Create: %w: %v", storage.ErrDBExec, err)
+	row, err := scanReturning[visitor](visitorRepo.driver, query, args, "visitor", false)
+	if err != nil {
+		return models.Visitor{}, fmt.Errorf("visitor_repo.Create: %w", err)
 	}
 
 	return row.toModels(), nil

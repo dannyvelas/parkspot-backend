@@ -77,14 +77,9 @@ func (adminRepo AdminRepo) Update(patch models.AdminPatch) (models.Admin, error)
 		return models.Admin{}, fmt.Errorf("admin_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	row := admin{}
-	if err := adminRepo.driver.Get(&row, query, args...); err == sql.ErrNoRows {
-		return models.Admin{}, fmt.Errorf("admin_repo.Update: %w", storage.NewNotFound("admin"))
-	} else if err != nil {
-		if translated, ok := asConstraintViolation(err); ok {
-			return models.Admin{}, fmt.Errorf("admin_repo.Update: %w", translated)
-		}
-		return models.Admin{}, fmt.Errorf("admin_repo.Update: %w: %v", storage.ErrDBExec, err)
+	row, err := scanReturning[admin](adminRepo.driver, query, args, "admin", true)
+	if err != nil {
+		return models.Admin{}, fmt.Errorf("admin_repo.Update: %w", err)
 	}
 
 	return row.toModels(), nil
@@ -117,12 +112,9 @@ func (adminRepo AdminRepo) Create(desiredAdmin models.Admin) (models.Admin, erro
 		return models.Admin{}, fmt.Errorf("admin_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	row := admin{}
-	if err := adminRepo.driver.Get(&row, query, args...); err != nil {
-		if translated, ok := asConstraintViolation(err); ok {
-			return models.Admin{}, fmt.Errorf("admin_repo.Create: %w", translated)
-		}
-		return models.Admin{}, fmt.Errorf("admin_repo.Create: %w: %v", storage.ErrDBExec, err)
+	row, err := scanReturning[admin](adminRepo.driver, query, args, "admin", false)
+	if err != nil {
+		return models.Admin{}, fmt.Errorf("admin_repo.Create: %w", err)
 	}
 
 	return row.toModels(), nil

@@ -139,14 +139,9 @@ func (carRepo CarRepo) Update(patch models.CarPatch) (models.Car, error) {
 		return models.Car{}, fmt.Errorf("car_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	row := car{}
-	if err := carRepo.driver.Get(&row, query, args...); err == sql.ErrNoRows {
-		return models.Car{}, fmt.Errorf("car_repo.Update: %w", storage.NewNotFound("car"))
-	} else if err != nil {
-		if translated, ok := asConstraintViolation(err); ok {
-			return models.Car{}, fmt.Errorf("car_repo.Update: %w", translated)
-		}
-		return models.Car{}, fmt.Errorf("car_repo.Update: %w: %v", storage.ErrDBExec, err)
+	row, err := scanReturning[car](carRepo.driver, query, args, "car", true)
+	if err != nil {
+		return models.Car{}, fmt.Errorf("car_repo.Update: %w", err)
 	}
 
 	return row.toModels(), nil
@@ -182,12 +177,9 @@ func insertCar(g sqlGetter, desiredCar models.Car) (models.Car, error) {
 		return models.Car{}, fmt.Errorf("insertCar: %w: %v", storage.ErrDBBuildingQuery, err)
 	}
 
-	row := car{}
-	if err := g.Get(&row, query, args...); err != nil {
-		if translated, ok := asConstraintViolation(err); ok {
-			return models.Car{}, fmt.Errorf("insertCar: %w", translated)
-		}
-		return models.Car{}, fmt.Errorf("insertCar: %w: %v", storage.ErrDBExec, err)
+	row, err := scanReturning[car](g, query, args, "car", false)
+	if err != nil {
+		return models.Car{}, fmt.Errorf("insertCar: %w", err)
 	}
 
 	return row.toModels(), nil
