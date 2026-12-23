@@ -176,7 +176,7 @@
     - decided not to do this. see `notes/vault/potential-data-races-that-might-make-permit-creation-fail.md`
 - [ ] probably make repo functions free functions that can call eachother
 - [ ] remove carID column from permit
-- [ ] removing parking days counting for cars
+- [x] removing parking days counting for cars
 - [ ] switch from BIGINT to TIMESTAMPTZ
 - [ ] check how this codebase might look different if we used clojure. could it have helped us avoid duplication problems, like the fact that we forgot to add a check for "all patch fields empty" at the top of the admin "Update" function?
 - [ ] i think the quota_ledger design needs another look. admins should be able to set a given resident's days to an exact number, instead of saying +5 days, -4 days or whatever.

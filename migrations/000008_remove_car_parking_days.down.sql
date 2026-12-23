@@ -1,0 +1,5 @@
+BEGIN;
+
+ALTER TABLE car ADD COLUMN amt_parking_days_used SMALLINT NOT NULL DEFAULT 0;
+
+COMMIT;

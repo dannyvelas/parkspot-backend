@@ -156,10 +156,6 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 		if newAmtUsed > config.MaxParkingDays {
 			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", storage.ResidentDaysExceeded{AmtDaysUsed: oldAmtUsed})
 		}
-
-		if _, err := tx.Exec("UPDATE car SET amt_parking_days_used = amt_parking_days_used + $1 WHERE id = $2", plan.PermitLength, permit.CarID); err != nil {
-			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
-		}
 	}
 
 	newPermit, err := permitRepo.insertPermitInTx(tx, permit)
@@ -208,9 +204,6 @@ func (permitRepo PermitRepo) Delete(id int) error {
 	if permit.AffectsDays {
 		permitLength := int(permit.EndDate.Sub(permit.StartDate).Hours() / 24)
 		if _, err := tx.Exec("UPDATE resident SET amt_parking_days_used = amt_parking_days_used - $1 WHERE id = $2", permitLength, permit.ResidentID); err != nil {
-			return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBExec, err)
-		}
-		if _, err := tx.Exec("UPDATE car SET amt_parking_days_used = amt_parking_days_used - $1 WHERE id = $2", permitLength, permit.CarID); err != nil {
 			return fmt.Errorf("permit_repo.Delete: %w: %v", storage.ErrDBExec, err)
 		}
 	}

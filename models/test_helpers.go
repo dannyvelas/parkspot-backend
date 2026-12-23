@@ -40,7 +40,6 @@ var (
 		"color",
 		"make",
 		"model",
-		0,
 	)
 	// this is the default test admin.
 	TestAdmin = NewAdmin(

@@ -10,7 +10,6 @@ type CarRepo interface {
 	SelectWhere(carFilter models.CarFilter, page Page) ([]models.Car, error)
 	SelectCountWhere(carFilter models.CarFilter) (int, error)
 	Create(desiredCar models.Car) (models.Car, error)
-	AddToAmtParkingDaysUsed(id string, days int) error
 	Update(patch models.CarPatch) (models.Car, error)
 	Delete(id string) error
 }

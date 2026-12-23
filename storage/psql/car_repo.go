@@ -18,7 +18,6 @@ var carColumns = []string{
 	"car.color",
 	"car.make",
 	"car.model",
-	"car.amt_parking_days_used",
 }
 
 type CarRepo struct {
@@ -99,19 +98,6 @@ func (carRepo CarRepo) Create(desiredCar models.Car) (models.Car, error) {
 	return insertCar(carRepo.driver, desiredCar)
 }
 
-func (carRepo CarRepo) AddToAmtParkingDaysUsed(id string, days int) error {
-	const query = `
-    UPDATE car SET amt_parking_days_used = amt_parking_days_used + $1
-    WHERE id = $2
-  `
-
-	if _, err := carRepo.driver.Exec(query, days, id); err != nil {
-		return fmt.Errorf("car_repo.AddToAmtParkingDaysUsed: %w: %v", storage.ErrDBExec, err)
-	}
-
-	return nil
-}
-
 func (carRepo CarRepo) Update(patch models.CarPatch) (models.Car, error) {
 	setMap := squirrel.Eq{}
 	if patch.LicensePlate != nil {
@@ -125,9 +111,6 @@ func (carRepo CarRepo) Update(patch models.CarPatch) (models.Car, error) {
 	}
 	if patch.Model != nil {
 		setMap["model"] = *patch.Model
-	}
-	if patch.AmtParkingDaysUsed != nil {
-		setMap["amt_parking_days_used"] = *patch.AmtParkingDaysUsed
 	}
 
 	carUpdate := stmtBuilder.Update("car").SetMap(setMap)

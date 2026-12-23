@@ -247,7 +247,7 @@ func (suite *permitRepoTestSuite) TestCreate_NonexistentResident_ReturnsReferenc
 	require.ErrorIs(suite.T(), err, storage.ErrReferenceNotFound)
 }
 
-func (suite *permitRepoTestSuite) TestDelete_SubtractsResidentAndCarDaysAndRemovesPermit() {
+func (suite *permitRepoTestSuite) TestDelete_SubtractsResidentDaysAndRemovesPermit() {
 	startDate := time.Now()
 	plan := storage.PermitCreationPlan{
 		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp3", Color: "color", Make: "make", Model: "model"},
@@ -269,8 +269,6 @@ func (suite *permitRepoTestSuite) TestDelete_SubtractsResidentAndCarDaysAndRemov
 
 	residentBefore, err := suite.database.ResidentRepo().GetOne(models.TestResident.ID)
 	require.NoError(suite.T(), err)
-	carBefore, err := suite.database.CarRepo().GetOne(createdPermit.CarID)
-	require.NoError(suite.T(), err)
 
 	require.NoError(suite.T(), suite.database.PermitRepo().Delete(createdPermit.ID))
 
@@ -280,10 +278,6 @@ func (suite *permitRepoTestSuite) TestDelete_SubtractsResidentAndCarDaysAndRemov
 	residentAfter, err := suite.database.ResidentRepo().GetOne(models.TestResident.ID)
 	require.NoError(suite.T(), err)
 	require.Equal(suite.T(), *residentBefore.AmtParkingDaysUsed-3, *residentAfter.AmtParkingDaysUsed)
-
-	carAfter, err := suite.database.CarRepo().GetOne(createdPermit.CarID)
-	require.NoError(suite.T(), err)
-	require.Equal(suite.T(), *carBefore.AmtParkingDaysUsed-3, *carAfter.AmtParkingDaysUsed)
 }
 
 func (suite *permitRepoTestSuite) TestDelete_SucceedsWhenCarAlreadyDeleted() {

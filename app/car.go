@@ -108,19 +108,15 @@ func (s CarService) Update(actor AccessPayload, patch models.CarPatch) (models.C
 	if scope == authz.None || (scope == authz.Own && !authz.Owns(actor.ID, existingCar.ResidentID)) {
 		return models.Car{}, Unauthorized{Message: "cannot edit car of another resident"}
 	}
-	if scope == authz.Own && patch.AmtParkingDaysUsed != nil {
-		return models.Car{}, Unauthorized{Message: "cannot set a car's amtParkingDaysUsed"}
-	}
 
-	if patch.LicensePlate == nil && patch.Color == nil && patch.Make == nil && patch.Model == nil && patch.AmtParkingDaysUsed == nil {
-		return models.Car{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model, amtParkingDaysUsed"}
+	if patch.LicensePlate == nil && patch.Color == nil && patch.Make == nil && patch.Model == nil {
+		return models.Car{}, AllEditFieldsEmpty{Fields: "licensePlate, color, make, model"}
 	}
 	if err := editCarValidator(models.Car{
-		LicensePlate:       util.Deref(patch.LicensePlate),
-		Color:              util.Deref(patch.Color),
-		Make:               util.Deref(patch.Make),
-		Model:              util.Deref(patch.Model),
-		AmtParkingDaysUsed: patch.AmtParkingDaysUsed,
+		LicensePlate: util.Deref(patch.LicensePlate),
+		Color:        util.Deref(patch.Color),
+		Make:         util.Deref(patch.Make),
+		Model:        util.Deref(patch.Model),
 	}); err != nil {
 		return models.Car{}, err
 	}

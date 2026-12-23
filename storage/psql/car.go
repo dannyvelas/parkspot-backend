@@ -7,13 +7,12 @@ import (
 )
 
 type car struct {
-	CarID              string         `db:"id"`
-	ResidentID         string         `db:"resident_id"`
-	LicensePlate       string         `db:"license_plate"`
-	Color              string         `db:"color"`
-	Make               sql.NullString `db:"make"`
-	Model              sql.NullString `db:"model"`
-	AmtParkingDaysUsed int            `db:"amt_parking_days_used"`
+	CarID        string         `db:"id"`
+	ResidentID   string         `db:"resident_id"`
+	LicensePlate string         `db:"license_plate"`
+	Color        string         `db:"color"`
+	Make         sql.NullString `db:"make"`
+	Model        sql.NullString `db:"model"`
 }
 
 func (car car) toModels() models.Car {
@@ -24,7 +23,6 @@ func (car car) toModels() models.Car {
 		car.Color,
 		car.Make.String,
 		car.Model.String,
-		car.AmtParkingDaysUsed,
 	)
 }
 
