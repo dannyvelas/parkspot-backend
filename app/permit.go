@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/dannyvelas/parkspot-backend/authz"
 	"github.com/dannyvelas/parkspot-backend/config"
@@ -24,6 +25,18 @@ func NewPermitService(permitRepo storage.PermitRepo, residentRepo storage.Reside
 		residentRepo: residentRepo,
 		carService:   carService,
 	}
+}
+
+type CreatePermitRequest struct {
+	ResidentID      string    `json:"residentID"`
+	CarID           string    `json:"carID"`
+	LicensePlate    string    `json:"licensePlate"`
+	Color           string    `json:"color"`
+	Make            string    `json:"make"`
+	Model           string    `json:"model"`
+	StartDate       time.Time `json:"startDate"`
+	EndDate         time.Time `json:"endDate"`
+	ExceptionReason string    `json:"exceptionReason,omitempty"`
 }
 
 func (s PermitService) GetAll(actor AccessPayload, filter models.PermitFilter, pagination Pagination) (models.ListWithMetadata[models.Permit], error) {
@@ -84,7 +97,7 @@ func (s PermitService) Delete(actor AccessPayload, id int) error {
 	return nil
 }
 
-func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit, carID string) (models.Permit, error) {
+func (s PermitService) Create(actor AccessPayload, desiredPermit CreatePermitRequest) (models.Permit, error) {
 	switch authz.ScopeFor(actor.Role, authz.Permit, authz.Create) {
 	case authz.None:
 		return models.Permit{}, Unauthorized{}
@@ -103,7 +116,7 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit, 
 		}
 	}
 
-	if err := s.validateDates(desiredPermit); err != nil {
+	if err := s.validateDates(desiredPermit.StartDate, desiredPermit.EndDate); err != nil {
 		return models.Permit{}, err
 	}
 
@@ -112,7 +125,7 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit, 
 		return models.Permit{}, PermitTooLong{MaxDays: config.MaxPermitLength}
 	}
 
-	plan, err := s.buildPermitCreationPlan(desiredPermit, carID, permitLength)
+	plan, err := s.buildPermitCreationPlan(desiredPermit)
 	if err != nil {
 		return models.Permit{}, err
 	}
@@ -173,59 +186,71 @@ func (s PermitService) Update(actor AccessPayload, patch models.PermitPatch) (mo
 }
 
 // helpers
-func (s PermitService) buildPermitCreationPlan(p models.Permit, carID string, permitLength int) (storage.PermitCreationPlan, error) {
-	associatedCar, err := s.findCar(p, carID)
+func (s PermitService) buildPermitCreationPlan(desiredPermit CreatePermitRequest) (storage.PermitCreationPlan, error) {
+	associatedCar, err := s.findCar(desiredPermit)
 	var notFound NotFound
 	if !errors.As(err, &notFound) && err != nil {
 		return storage.PermitCreationPlan{}, err
 	}
 
+	permitLength := util.GetAmtDays(desiredPermit.StartDate, desiredPermit.EndDate)
+	permit := models.Permit{
+		ResidentID:      desiredPermit.ResidentID,
+		StartDate:       desiredPermit.StartDate,
+		EndDate:         desiredPermit.EndDate,
+		ExceptionReason: desiredPermit.ExceptionReason,
+	}
+
 	if errors.As(err, &notFound) {
-		if carID != "" {
+		if desiredPermit.CarID != "" {
 			// the caller asked for a specific, pre-existing car that doesn't exist:
 			// this is an error, not a signal to create a new car
 			return storage.PermitCreationPlan{}, CarForPermitDNE{}
 		}
 
 		// otherwise, we will create a new car for this permit
-		desiredCar := models.Car{ResidentID: p.ResidentID, LicensePlate: p.LicensePlate, Color: p.Color, Make: p.Make, Model: p.Model}
+		desiredCar := models.Car{ResidentID: desiredPermit.ResidentID, LicensePlate: desiredPermit.LicensePlate, Color: desiredPermit.Color, Make: desiredPermit.Make, Model: desiredPermit.Model}
 		if err := createCarValidator(desiredCar); err != nil {
 			return storage.PermitCreationPlan{}, err
 		}
 
-		return storage.PermitCreationPlan{NewCar: &desiredCar, Permit: p, PermitLength: permitLength}, nil
+		permit.LicensePlate = desiredPermit.LicensePlate
+		permit.Color = desiredPermit.Color
+		permit.Make = desiredPermit.Make
+		permit.Model = desiredPermit.Model
+		return storage.PermitCreationPlan{NewCar: &desiredCar, Permit: permit, PermitLength: permitLength}, nil
 	}
 
 	// we found a car that already exists like this in the database, lets use that one
 	// get a snapshot of car and save it into the permit
-	p.LicensePlate = associatedCar.LicensePlate
-	p.Color = associatedCar.Color
-	p.Make = associatedCar.Make
-	p.Model = associatedCar.Model
-	return storage.PermitCreationPlan{Permit: p, PermitLength: permitLength}, nil
+	permit.LicensePlate = associatedCar.LicensePlate
+	permit.Color = associatedCar.Color
+	permit.Make = associatedCar.Make
+	permit.Model = associatedCar.Model
+	return storage.PermitCreationPlan{Permit: permit, PermitLength: permitLength}, nil
 }
 
-func (s PermitService) findCar(p models.Permit, carID string) (models.Car, error) {
-	if carID == "" {
-		return s.carService.GetOneByLicensePlate(p.ResidentID, p.LicensePlate)
+func (s PermitService) findCar(desiredPermit CreatePermitRequest) (models.Car, error) {
+	if desiredPermit.CarID == "" {
+		return s.carService.GetOneByLicensePlate(desiredPermit.ResidentID, desiredPermit.LicensePlate)
 	} else {
-		return s.carService.getOne(carID)
+		return s.carService.getOne(desiredPermit.CarID)
 	}
 }
 
-func (s PermitService) validateDates(desiredPermit models.Permit) error {
+func (s PermitService) validateDates(startDate, endDate time.Time) error {
 	var errors []string
 
-	if desiredPermit.StartDate.IsZero() {
+	if startDate.IsZero() {
 		errors = append(errors, "startDate cannot be empty")
 	}
-	if desiredPermit.EndDate.IsZero() {
+	if endDate.IsZero() {
 		errors = append(errors, "endDate cannot be empty")
 	}
-	if desiredPermit.StartDate.After(desiredPermit.EndDate) {
+	if startDate.After(endDate) {
 		errors = append(errors, "startDate cannot be after endDate")
 	}
-	if desiredPermit.StartDate.Equal(desiredPermit.EndDate) {
+	if startDate.Equal(endDate) {
 		errors = append(errors, "startDate cannot be equal to endDate")
 	}
 
