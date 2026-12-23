@@ -63,10 +63,6 @@ func editCarValidator(car models.Car) error {
 		model:        car.Model,
 	})
 
-	if err := validateEditAmtDays(car.AmtParkingDaysUsed); err != nil {
-		errors = append(errors, err.Error())
-	}
-
 	if len(errors) != 0 {
 		return InvalidFields{Message: strings.Join(errors, ". ")}
 	}

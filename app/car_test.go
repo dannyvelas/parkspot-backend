@@ -81,7 +81,7 @@ func (suite *carTestSuite) TestEdit_CarDNE_Negative() {
 }
 
 func (suite *carTestSuite) TestEdit_Car_Positive() {
-	carToEdit := models.NewCar("d1e0affb-14e7-4e9f-b8a3-70be7d49d063", models.TestResident.ID, "lp1", "color", "make", "model", 0)
+	carToEdit := models.NewCar("d1e0affb-14e7-4e9f-b8a3-70be7d49d063", models.TestResident.ID, "lp1", "color", "make", "model")
 
 	// set up a table of tests
 	type test struct {
@@ -146,10 +146,10 @@ func (suite *carTestSuite) TestEdit_Car_Positive() {
 }
 
 func (suite *carTestSuite) TestEdit_CarRepeatLP_Negative() {
-	carA, err := suite.carService.Create(testActor, models.NewCar("", models.TestResident.ID, "lpA", "color", "make", "model", 0))
+	carA, err := suite.carService.Create(testActor, models.NewCar("", models.TestResident.ID, "lpA", "color", "make", "model"))
 	require.NoError(suite.T(), err)
 
-	carB, err := suite.carService.Create(testActor, models.NewCar("", models.TestResident.ID, "lpB", "color", "make", "model", 0))
+	carB, err := suite.carService.Create(testActor, models.NewCar("", models.TestResident.ID, "lpB", "color", "make", "model"))
 	require.NoError(suite.T(), err)
 
 	_, err = suite.carService.Update(testActor, models.CarPatch{ID: carB.ID, LicensePlate: util.ToPtr(carA.LicensePlate)})
@@ -160,12 +160,12 @@ func (suite *carTestSuite) TestEdit_CarRepeatLP_Negative() {
 }
 
 func (suite *carTestSuite) TestCreate_CarRepeatLP_Negative() {
-	prevExistingCar := models.NewCar("", models.TestResident.ID, "lp1", "color", "make", "model", 0)
+	prevExistingCar := models.NewCar("", models.TestResident.ID, "lp1", "color", "make", "model")
 	if _, err := suite.carService.Create(testActor, prevExistingCar); err != nil {
 		require.NoError(suite.T(), fmt.Errorf("error creating test car before running test: %v", err))
 	}
 
-	carWithSameLP := models.NewCar("", models.TestResident.ID, "lp1", "color", "make", "model", 0)
+	carWithSameLP := models.NewCar("", models.TestResident.ID, "lp1", "color", "make", "model")
 	_, err := suite.carService.Create(testActor, carWithSameLP)
 	require.NotNil(suite.T(), err, "error when creating car with duplicate LP was not nil but it should have been")
 
@@ -174,27 +174,27 @@ func (suite *carTestSuite) TestCreate_CarRepeatLP_Negative() {
 }
 
 func (suite *carTestSuite) TestCreate_CarRepeatLP_DifferentResident_Positive() {
-	prevExistingCar := models.NewCar("", models.TestResident.ID, "lp1", "color", "make", "model", 0)
+	prevExistingCar := models.NewCar("", models.TestResident.ID, "lp1", "color", "make", "model")
 	if _, err := suite.carService.Create(testActor, prevExistingCar); err != nil {
 		require.NoError(suite.T(), fmt.Errorf("error creating test car before running test: %v", err))
 	}
 
-	carWithSameLPDifferentResident := models.NewCar("", models.TestResidentUnlimDays.ID, "lp1", "color", "make", "model", 0)
+	carWithSameLPDifferentResident := models.NewCar("", models.TestResidentUnlimDays.ID, "lp1", "color", "make", "model")
 	_, err := suite.carService.Create(testActor, carWithSameLPDifferentResident)
 	require.NoError(suite.T(), err, "a different resident should be able to create a car with a licensePlate already used by another resident")
 }
 
 func (suite *carTestSuite) TestCreate_ResidentDNE_Negative() {
-	carOfNonexistentResident := models.NewCar("", "B9999999", "lp1", "color", "make", "model", 0)
+	carOfNonexistentResident := models.NewCar("", "B9999999", "lp1", "color", "make", "model")
 	_, err := suite.carService.Create(testActor, carOfNonexistentResident)
 	require.ErrorIs(suite.T(), err, ResidentForCarDNE{}, "expected a nonexistent residentID to error out instead of failing in the database")
 }
 
 func (suite *carTestSuite) TestCreate_ExplicitIDWithOtherCarsPresent_Positive() {
-	otherCar, err := suite.carService.Create(testActor, models.NewCar("", models.TestResident.ID, "otherlp", "color", "make", "model", 0))
+	otherCar, err := suite.carService.Create(testActor, models.NewCar("", models.TestResident.ID, "otherlp", "color", "make", "model"))
 	require.NoError(suite.T(), err)
 
-	carWithExplicitID := models.NewCar("8f14e45f-ceea-467e-bd5d-69ddc8b1cf40", models.TestResident.ID, "explpid", "color", "make", "model", 0)
+	carWithExplicitID := models.NewCar("8f14e45f-ceea-467e-bd5d-69ddc8b1cf40", models.TestResident.ID, "explpid", "color", "make", "model")
 	created, err := suite.carService.Create(testActor, carWithExplicitID)
 	require.NoError(suite.T(), err, "creating a car with an explicit, unused ID should succeed even when other cars already exist")
 	require.Equal(suite.T(), carWithExplicitID.ID, created.ID)
