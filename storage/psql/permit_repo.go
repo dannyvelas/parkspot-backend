@@ -22,7 +22,6 @@ func NewPermitRepo(driver *sqlx.DB) storage.PermitRepo {
 	permitColumns := []string{
 		"permit.id",
 		"permit.resident_id",
-		"permit.car_id",
 		"permit.license_plate",
 		"permit.color",
 		"permit.make",
@@ -160,6 +159,7 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 	if err != nil {
 		return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", err)
 	}
+	newPermit.CarID = permit.CarID
 
 	if err := tx.Commit(); err != nil {
 		return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)
@@ -257,7 +257,6 @@ func (permitRepo PermitRepo) insertPermitInTx(tx *sqlx.Tx, desiredPermit models.
 		Insert("permit").
 		SetMap(squirrel.Eq{
 			"resident_id":      desiredPermit.ResidentID,
-			"car_id":           desiredPermit.CarID,
 			"license_plate":    desiredPermit.LicensePlate,
 			"color":            desiredPermit.Color,
 			"make":             desiredPermit.Make,
@@ -289,9 +288,6 @@ func applyPermitFilter(selector squirrel.SelectBuilder, f models.PermitFilter) (
 	eq := squirrel.Eq{}
 	if f.ResidentID != nil {
 		eq["resident_id"] = *f.ResidentID
-	}
-	if f.CarID != nil {
-		eq["car_id"] = *f.CarID
 	}
 	if f.LicensePlate != nil {
 		eq["license_plate"] = *f.LicensePlate

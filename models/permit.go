@@ -22,7 +22,6 @@ type Permit struct {
 func NewPermit(
 	id int,
 	residentID string,
-	carID string,
 	licensePlate string,
 	color string,
 	make string,
@@ -36,7 +35,6 @@ func NewPermit(
 	return Permit{
 		ID:              id,
 		ResidentID:      residentID,
-		CarID:           carID,
 		LicensePlate:    licensePlate,
 		Color:           color,
 		Make:            make,
@@ -59,7 +57,6 @@ type PermitPatch struct {
 
 type PermitFilter struct {
 	ResidentID   *string
-	CarID        *string
 	LicensePlate *string
 	Color        *string
 	Make         *string
@@ -73,8 +70,6 @@ func (p Permit) Equal(other Permit) bool {
 	if p.ID != other.ID {
 		return false
 	} else if p.ResidentID != other.ResidentID {
-		return false
-	} else if p.CarID != other.CarID {
 		return false
 	} else if p.LicensePlate != other.LicensePlate {
 		return false
