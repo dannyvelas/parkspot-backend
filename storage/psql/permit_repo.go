@@ -104,13 +104,9 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 
 	permit := plan.Permit
 	if plan.NewCar != nil {
-		newCar, err := insertCar(tx, *plan.NewCar)
-		if err != nil {
+		if _, err := insertCar(tx, *plan.NewCar); err != nil {
 			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", err)
 		}
-		permit.CarID = newCar.ID
-	} else {
-		permit.CarID = plan.ExistingCarID
 	}
 
 	if permit.ExceptionReason == "" {
@@ -159,7 +155,6 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 	if err != nil {
 		return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", err)
 	}
-	newPermit.CarID = permit.CarID
 
 	if err := tx.Commit(); err != nil {
 		return models.Permit{}, fmt.Errorf("permit_repo.Create: %w: %v", storage.ErrDBExec, err)

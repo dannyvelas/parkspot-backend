@@ -84,7 +84,7 @@ func (s PermitService) Delete(actor AccessPayload, id int) error {
 	return nil
 }
 
-func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) (models.Permit, error) {
+func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit, carID string) (models.Permit, error) {
 	switch authz.ScopeFor(actor.Role, authz.Permit, authz.Create) {
 	case authz.None:
 		return models.Permit{}, Unauthorized{}
@@ -112,7 +112,7 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 		return models.Permit{}, PermitTooLong{MaxDays: config.MaxPermitLength}
 	}
 
-	plan, err := s.buildPermitCreationPlan(desiredPermit, permitLength)
+	plan, err := s.buildPermitCreationPlan(desiredPermit, carID, permitLength)
 	if err != nil {
 		return models.Permit{}, err
 	}
@@ -173,15 +173,15 @@ func (s PermitService) Update(actor AccessPayload, patch models.PermitPatch) (mo
 }
 
 // helpers
-func (s PermitService) buildPermitCreationPlan(p models.Permit, permitLength int) (storage.PermitCreationPlan, error) {
-	associatedCar, err := s.findCar(p)
+func (s PermitService) buildPermitCreationPlan(p models.Permit, carID string, permitLength int) (storage.PermitCreationPlan, error) {
+	associatedCar, err := s.findCar(p, carID)
 	var notFound NotFound
 	if !errors.As(err, &notFound) && err != nil {
 		return storage.PermitCreationPlan{}, err
 	}
 
 	if errors.As(err, &notFound) {
-		if p.CarID != "" {
+		if carID != "" {
 			// the caller asked for a specific, pre-existing car that doesn't exist:
 			// this is an error, not a signal to create a new car
 			return storage.PermitCreationPlan{}, CarForPermitDNE{}
@@ -202,14 +202,14 @@ func (s PermitService) buildPermitCreationPlan(p models.Permit, permitLength int
 	p.Color = associatedCar.Color
 	p.Make = associatedCar.Make
 	p.Model = associatedCar.Model
-	return storage.PermitCreationPlan{ExistingCarID: associatedCar.ID, Permit: p, PermitLength: permitLength}, nil
+	return storage.PermitCreationPlan{Permit: p, PermitLength: permitLength}, nil
 }
 
-func (s PermitService) findCar(p models.Permit) (models.Car, error) {
-	if p.CarID == "" {
+func (s PermitService) findCar(p models.Permit, carID string) (models.Car, error) {
+	if carID == "" {
 		return s.carService.GetOneByLicensePlate(p.ResidentID, p.LicensePlate)
 	} else {
-		return s.carService.getOne(p.CarID)
+		return s.carService.getOne(carID)
 	}
 }
 

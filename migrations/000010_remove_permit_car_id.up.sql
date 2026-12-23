@@ -1,0 +1,5 @@
+BEGIN;
+
+ALTER TABLE permit DROP COLUMN car_id;
+
+COMMIT;

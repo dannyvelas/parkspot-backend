@@ -1,0 +1,5 @@
+BEGIN;
+
+ALTER TABLE permit ADD COLUMN car_id UUID;
+
+COMMIT;

@@ -109,7 +109,6 @@ func (h permitHandler) create() http.HandlerFunc {
 
 		desiredPermit := models.Permit{
 			ResidentID:      newPermitReq.ResidentID,
-			CarID:           newPermitReq.CarID,
 			LicensePlate:    newPermitReq.LicensePlate,
 			Color:           newPermitReq.Color,
 			Make:            newPermitReq.Make,
@@ -119,7 +118,7 @@ func (h permitHandler) create() http.HandlerFunc {
 			ExceptionReason: newPermitReq.ExceptionReason,
 		}
 
-		createdPermit, err := h.permitService.Create(actor, desiredPermit)
+		createdPermit, err := h.permitService.Create(actor, desiredPermit, newPermitReq.CarID)
 		if err != nil {
 			respondError(w, r, err)
 			return
