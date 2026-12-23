@@ -5,10 +5,9 @@ import (
 )
 
 type PermitCreationPlan struct {
-	NewCar        *models.Car
-	ExistingCarID string
-	Permit        models.Permit
-	PermitLength  int
+	NewCar       *models.Car
+	Permit       models.Permit
+	PermitLength int
 }
 
 type PermitRepo interface {

@@ -7,7 +7,6 @@ import (
 type Permit struct {
 	ID              int       `json:"id"`
 	ResidentID      string    `json:"residentID"`
-	CarID           string    `json:"carID"`
 	LicensePlate    string    `json:"licensePlate"`
 	Color           string    `json:"color"`
 	Make            string    `json:"make"`

@@ -95,14 +95,12 @@ func (suite *permitRepoTestSuite) TestCreate_CommitsOnSuccess() {
 		PermitLength: 1,
 	}
 
-	createdPermit, err := suite.database.PermitRepo().Create(plan)
+	_, err := suite.database.PermitRepo().Create(plan)
 	require.NoError(suite.T(), err)
-	require.NotEmpty(suite.T(), createdPermit.CarID)
 
 	cars, err := suite.database.CarRepo().SelectWhere(models.CarFilter{LicensePlate: util.ToPtr("txlp2")}, storage.Page{})
 	require.NoError(suite.T(), err)
 	require.Len(suite.T(), cars, 1)
-	require.Equal(suite.T(), createdPermit.CarID, cars[0].ID)
 }
 
 func (suite *permitRepoTestSuite) TestCreate_NonOverlappingCarDates_Positive() {
@@ -120,12 +118,11 @@ func (suite *permitRepoTestSuite) TestCreate_NonOverlappingCarDates_Positive() {
 		},
 		PermitLength: 1,
 	}
-	firstPermit, err := suite.database.PermitRepo().Create(firstPlan)
+	_, err := suite.database.PermitRepo().Create(firstPlan)
 	require.NoError(suite.T(), err)
 
 	// second permit's dates start strictly after the first's end, for the same car
 	secondPlan := storage.PermitCreationPlan{
-		ExistingCarID: firstPermit.CarID,
 		Permit: models.Permit{
 			ResidentID:   models.TestResident.ID,
 			LicensePlate: "txlp6",
@@ -191,11 +188,10 @@ func (suite *permitRepoTestSuite) TestCreate_NonexistentResident_ReturnsReferenc
 		},
 		PermitLength: 1,
 	}
-	existingPermit, err := suite.database.PermitRepo().Create(setupPlan)
+	_, err := suite.database.PermitRepo().Create(setupPlan)
 	require.NoError(suite.T(), err)
 
 	plan := storage.PermitCreationPlan{
-		ExistingCarID: existingPermit.CarID,
 		Permit: models.Permit{
 			ResidentID:   "ZZZZZZZZ",
 			LicensePlate: "txlp11",
@@ -267,7 +263,9 @@ func (suite *permitRepoTestSuite) TestDelete_SucceedsWhenCarAlreadyDeleted() {
 	residentBefore, err := suite.database.ResidentRepo().GetOne(models.TestResident.ID)
 	require.NoError(suite.T(), err)
 
-	require.NoError(suite.T(), suite.database.CarRepo().Delete(createdPermit.CarID))
+	createdCar, err := suite.database.CarRepo().GetOneByLicensePlate(models.TestResident.ID, "txlp4")
+	require.NoError(suite.T(), err)
+	require.NoError(suite.T(), suite.database.CarRepo().Delete(createdCar.ID))
 
 	require.NoError(suite.T(), suite.database.PermitRepo().Delete(createdPermit.ID))
 

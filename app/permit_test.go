@@ -67,10 +67,10 @@ func (suite *permitTestSuite) SetupSuite() {
 
 	// for testing whether resident/car days are added/subtracted correctly across separate funcs
 	suite.desiredPermits = map[string]models.Permit{
-		"NoUnlimDays,NoException": activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID, CarID: models.TestCar.ID}, 0),
-		"UnlimDays,NoException":   activeFor24Hrs(models.Permit{ResidentID: models.TestResidentUnlimDays.ID, CarID: models.TestCar.ID}, 0),
-		"NoUnlimDays,Exception":   activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID, CarID: models.TestCar.ID, ExceptionReason: "some exception reason"}, 0),
-		"UnlimDays,Exception":     activeFor24Hrs(models.Permit{ResidentID: models.TestResidentUnlimDays.ID, CarID: models.TestCar.ID, ExceptionReason: "some exception reason"}, 0),
+		"NoUnlimDays,NoException": activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID}, 0),
+		"UnlimDays,NoException":   activeFor24Hrs(models.Permit{ResidentID: models.TestResidentUnlimDays.ID}, 0),
+		"NoUnlimDays,Exception":   activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID, ExceptionReason: "some exception reason"}, 0),
+		"UnlimDays,Exception":     activeFor24Hrs(models.Permit{ResidentID: models.TestResidentUnlimDays.ID, ExceptionReason: "some exception reason"}, 0),
 	}
 }
 
@@ -87,7 +87,7 @@ func (suite *permitTestSuite) TearDownTest() {
 }
 
 func (suite *permitTestSuite) TestCreate_ResidentMultipleActivePermits() {
-	_, err := suite.permitService.Create(testActor, activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID, CarID: models.TestCar.ID}, 0))
+	_, err := suite.permitService.Create(testActor, activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID}, 0), models.TestCar.ID)
 	if err != nil {
 		require.NoError(suite.T(), fmt.Errorf("error creating permit before test: %v", err))
 	}
@@ -114,7 +114,7 @@ func (suite *permitTestSuite) TestCreate_ResidentMultipleActivePermits() {
 
 	// see which permit creations succeed/fail
 	for _, test := range tests {
-		_, err := suite.permitService.Create(testActor, test.permit)
+		_, err := suite.permitService.Create(testActor, test.permit, "")
 		if err != nil && test.shouldBeOk {
 			suite.NoError(fmt.Errorf("%s failed: Error creating permit when it should've been okay: %v", test.name, err))
 		} else if err == nil && !test.shouldBeOk {
@@ -132,7 +132,7 @@ func (suite *permitTestSuite) TestCreate_SameLicensePlateDifferentResident_Posit
 		Make:         "makeA",
 		Model:        "modelA",
 	}, 0)
-	createdAPermit, err := suite.permitService.Create(testActor, residentAPermit)
+	_, err := suite.permitService.Create(testActor, residentAPermit, "")
 	require.NoError(suite.T(), err, "failed creating permit for resident A")
 
 	residentBPermit := activeFor24Hrs(models.Permit{
@@ -142,25 +142,29 @@ func (suite *permitTestSuite) TestCreate_SameLicensePlateDifferentResident_Posit
 		Make:         "makeB",
 		Model:        "modelB",
 	}, 48)
-	createdBPermit, err := suite.permitService.Create(testActor, residentBPermit)
+	createdBPermit, err := suite.permitService.Create(testActor, residentBPermit, "")
 	require.NoError(suite.T(), err, "resident B should be able to create a permit for a car with the same licensePlate as resident A's car")
 	require.Equal(suite.T(), "colorB", createdBPermit.Color, "resident B's permit should reflect resident B's own car fields, not resident A's")
 	require.Equal(suite.T(), "makeB", createdBPermit.Make, "resident B's permit should reflect resident B's own car fields, not resident A's")
 	require.Equal(suite.T(), "modelB", createdBPermit.Model, "resident B's permit should reflect resident B's own car fields, not resident A's")
-	require.NotEqual(suite.T(), createdAPermit.CarID, createdBPermit.CarID, "resident B should get their own car row, not resident A's")
+
+	carA, err := suite.database.CarRepo().GetOneByLicensePlate(models.TestResident.ID, "sharedLP")
+	require.NoError(suite.T(), err)
+	carB, err := suite.database.CarRepo().GetOneByLicensePlate(models.TestResidentUnlimDays.ID, "sharedLP")
+	require.NoError(suite.T(), err)
+	require.NotEqual(suite.T(), carA.ID, carB.ID, "resident B should get their own car row, not resident A's")
 }
 
 func (suite *permitTestSuite) TestCreate_NonexistentCarID_Negative() {
 	desiredPermit := activeFor24Hrs(models.Permit{
 		ResidentID:   models.TestResident.ID,
-		CarID:        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
 		LicensePlate: "staleLP",
 		Color:        "color",
 		Make:         "make",
 		Model:        "model",
 	}, 0)
 
-	_, err := suite.permitService.Create(testActor, desiredPermit)
+	_, err := suite.permitService.Create(testActor, desiredPermit, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 	require.NotNil(suite.T(), err)
 	require.ErrorIs(suite.T(), err, CarForPermitDNE{}, "expected a nonexistent CarID to error out instead of silently creating an unrelated car")
 }
@@ -175,7 +179,7 @@ func (suite *permitTestSuite) TestCreate_CarInvalidFields() {
 		Model:        "m*del",
 	}
 
-	_, err := suite.permitService.Create(testActor, activeFor24Hrs(desiredPermit, 0))
+	_, err := suite.permitService.Create(testActor, activeFor24Hrs(desiredPermit, 0), "")
 	require.NotNil(suite.T(), err)
 
 	var invalidFields InvalidFields
@@ -192,7 +196,7 @@ func (suite *permitTestSuite) TestCreate_NoStartNoEnd_ErrMissing() {
 	}
 
 	var invalidFields InvalidFields
-	_, err := suite.permitService.Create(testActor, desiredPermit)
+	_, err := suite.permitService.Create(testActor, desiredPermit, "")
 	require.ErrorAs(suite.T(), err, &invalidFields, "expected error to be InvalidFields")
 }
 
@@ -214,7 +218,7 @@ func (suite *permitTestSuite) fillResidentDays(residentID, licensePlatePrefix st
 			StartDate: start,
 			EndDate:   start.Add(time.Duration(length) * 24 * time.Hour),
 		}
-		created, err := suite.permitService.Create(testActor, filler)
+		created, err := suite.permitService.Create(testActor, filler, "")
 		require.NoError(suite.T(), err, "failed filling resident's days before the real test")
 		createdIDs = append(createdIDs, created.ID)
 
@@ -236,7 +240,7 @@ func (suite *permitTestSuite) TestCreate_ResidentAlreadyAtMaxDays_Negative() {
 	overflowPermit := activeFor24Hrs(models.Permit{
 		ResidentID: models.TestResident.ID, LicensePlate: "rdq2", Color: "color", Make: "make", Model: "model",
 	}, 0)
-	_, err := suite.permitService.Create(testActor, overflowPermit)
+	_, err := suite.permitService.Create(testActor, overflowPermit, "")
 	require.ErrorIs(suite.T(), err, EntityDaysTooLong{Entity: "resident", AmtDaysUsed: config.MaxParkingDays, MaxDays: config.MaxParkingDays})
 }
 
@@ -253,7 +257,7 @@ func (suite *permitTestSuite) TestCreate_PermitPushesResidentOverMaxDays_Negativ
 		ResidentID: models.TestResident.ID, LicensePlate: "rdq4", Color: "color", Make: "make", Model: "model",
 	}, 0)
 	overflowPermit.EndDate = overflowPermit.StartDate.Add(2 * 24 * time.Hour)
-	_, err := suite.permitService.Create(testActor, overflowPermit)
+	_, err := suite.permitService.Create(testActor, overflowPermit, "")
 	require.ErrorIs(suite.T(), err, PermitPlusEntityDaysTooLong{Entity: "resident", AmtDaysUsed: daysUsedAfterFiller, MaxDays: config.MaxParkingDays})
 }
 
@@ -264,7 +268,7 @@ func (suite *permitTestSuite) TestCreate_AddsResDays() {
 			require.NoError(suite.T(), fmt.Errorf("%s failed: %v", testName, err))
 		}
 
-		createdPermit, err := suite.permitService.Create(testActor, desiredPermit)
+		createdPermit, err := suite.permitService.Create(testActor, desiredPermit, models.TestCar.ID)
 		if err != nil {
 			require.NoError(suite.T(), fmt.Errorf("%s failed: %v", testName, err))
 		}
@@ -300,7 +304,7 @@ func (suite *permitTestSuite) TestDelete_SubtractsResDays() {
 			require.NoError(suite.T(), fmt.Errorf("%s failed: %v", testName, err))
 		}
 
-		createdPermit, err := suite.permitService.Create(testActor, desiredPermit)
+		createdPermit, err := suite.permitService.Create(testActor, desiredPermit, models.TestCar.ID)
 		if err != nil {
 			require.NoError(suite.T(), fmt.Errorf("%s failed: %v", testName, err))
 		}
@@ -331,7 +335,7 @@ func (suite *permitTestSuite) TestCreate_AllFieldsMatch() {
 }
 
 func (suite *permitTestSuite) TestGetActivePermitsOfResident_Postive() {
-	createdPermit, err := suite.permitService.Create(testActor, activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID, CarID: models.TestCar.ID}, 0))
+	createdPermit, err := suite.permitService.Create(testActor, activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID}, 0), models.TestCar.ID)
 	if err != nil {
 		require.NoError(suite.T(), fmt.Errorf("error creating permit before test: %v", err))
 	}
@@ -349,7 +353,7 @@ func (suite *permitTestSuite) TestGetActivePermitsOfResident_Postive() {
 }
 
 func (suite *permitTestSuite) TestGetMaxExceptions_Positive() {
-	createdPermit, err := suite.permitService.Create(testActor, activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID, CarID: models.TestCar.ID, ExceptionReason: "an exception reason here"}, 0))
+	createdPermit, err := suite.permitService.Create(testActor, activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID, ExceptionReason: "an exception reason here"}, 0), models.TestCar.ID)
 	if err != nil {
 		require.NoError(suite.T(), fmt.Errorf("error creating permit before test: %v", err))
 	}
@@ -372,7 +376,7 @@ func (suite *permitTestSuite) TestGetMaxExceptions_Positive() {
 
 func (suite *permitTestSuite) TestGetMaxExpired_Positive() {
 	const twentyOneDays = 21 * 24
-	createdPermit, err := suite.permitService.Create(testActor, activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID, CarID: models.TestCar.ID}, -twentyOneDays))
+	createdPermit, err := suite.permitService.Create(testActor, activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID}, -twentyOneDays), models.TestCar.ID)
 	if err != nil {
 		require.NoError(suite.T(), fmt.Errorf("error creating permit before test: %v", err))
 	}
