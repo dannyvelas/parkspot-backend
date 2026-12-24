@@ -10,7 +10,6 @@ var (
 	ErrNotFound                     = errs.NewSentinel("ErrNotFound", "not found")
 	ErrReferenceNotFound            = errs.NewSentinel("ErrReferenceNotFound", "referenced row not found")
 	ErrAlreadyExists                = errs.NewSentinel("ErrAlreadyExists", "already exists")
-	ErrCarActivePermit              = errs.NewSentinel("ErrCarActivePermit", "car has an active permit during that time")
 	ErrResidentDaysExceeded         = errs.NewSentinel("ErrResidentDaysExceeded", "resident would exceed allowed parking days")
 	ErrResidentTooManyActivePermits = errs.NewSentinel("ErrResidentTooManyActivePermits", "resident has too many active permits during that time")
 
@@ -36,10 +35,6 @@ func NewReferenceNotFound(constraint string) error {
 
 func NewAlreadyExists(constraint string) error {
 	return fmt.Errorf("%s %w", constraint, ErrAlreadyExists)
-}
-
-func NewCarActivePermit(constraint string) error {
-	return fmt.Errorf("%s %w", constraint, ErrCarActivePermit)
 }
 
 type ResidentDaysExceeded struct {

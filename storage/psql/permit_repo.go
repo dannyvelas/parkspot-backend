@@ -2,7 +2,6 @@ package psql
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -12,7 +11,6 @@ import (
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
 	"github.com/jmoiron/sqlx"
-	"github.com/lib/pq"
 )
 
 type PermitRepo struct {
@@ -278,10 +276,6 @@ func (permitRepo PermitRepo) insertPermitInTx(tx *sqlx.Tx, desiredPermit models.
 
 	row := permit{}
 	if err := tx.Get(&row, query, args...); err != nil {
-		var pqErr *pq.Error
-		if errors.As(err, &pqErr) && pqErr.Code.Name() == "exclusion_violation" {
-			return models.Permit{}, fmt.Errorf("insertPermitInTx: %w", storage.NewCarActivePermit(pqErr.Constraint))
-		}
 		if translated, ok := asConstraintViolation(err); ok {
 			return models.Permit{}, fmt.Errorf("insertPermitInTx: %w", translated)
 		}

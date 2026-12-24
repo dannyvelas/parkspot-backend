@@ -124,22 +124,6 @@ func (suite *permitTestSuite) TestCreate_ResidentMultipleActivePermits() {
 	}
 }
 
-func (suite *permitTestSuite) TestCreate_CarTwoActivePermits() {
-	ogPermit, err := suite.permitService.Create(testActor, activeFor24Hrs(models.Permit{ResidentID: models.TestResident.ID, CarID: models.TestCar.ID}, 0))
-	if err != nil {
-		require.NoError(suite.T(), fmt.Errorf("error creating permit before test: %v", err))
-	}
-
-	permitSameCar := activeFor24Hrs(
-		models.Permit{ResidentID: models.TestResident.ID, CarID: ogPermit.CarID},
-		2,
-	)
-
-	_, err = suite.permitService.Create(testActor, permitSameCar)
-	require.NotNil(suite.T(), err)
-	require.ErrorIs(suite.T(), err, CarActivePermit{}, "expected error to be car active permit")
-}
-
 func (suite *permitTestSuite) TestCreate_SameLicensePlateDifferentResident_Positive() {
 	residentAPermit := activeFor24Hrs(models.Permit{
 		ResidentID:   models.TestResident.ID,
