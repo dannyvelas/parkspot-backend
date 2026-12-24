@@ -122,8 +122,6 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit models.Permit) 
 		return models.Permit{}, ResidentForPermitDNE{}
 	} else if errors.Is(err, storage.ErrAlreadyExists) && plan.NewCar != nil {
 		return models.Permit{}, AlreadyExists{Resource: "a car with this licensePlate " + plan.NewCar.LicensePlate}
-	} else if errors.Is(err, storage.ErrCarActivePermit) {
-		return models.Permit{}, CarActivePermit{}
 	} else if errors.Is(err, storage.ErrResidentTooManyActivePermits) {
 		return models.Permit{}, ResidentTwoActivePermits{}
 	} else if daysExceeded := (storage.ResidentDaysExceeded{}); errors.As(err, &daysExceeded) {

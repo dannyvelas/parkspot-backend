@@ -41,11 +41,6 @@ type ResidentForVisitorDNE struct{}
 func (ResidentForVisitorDNE) Error() string { return "resident for visitor does not exist" }
 func (ResidentForVisitorDNE) expected()     {}
 
-type CarActivePermit struct{}
-
-func (CarActivePermit) Error() string { return "car has at least one active permit during that time" }
-func (CarActivePermit) expected()     {}
-
 type PermitTooLong struct {
 	MaxDays int
 }

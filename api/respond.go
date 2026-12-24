@@ -74,10 +74,6 @@ func expectedResponse(exp app.Expected) (statusCode int, message string, ok bool
 		return http.StatusBadRequest, "The resident that you chose for this car does not" +
 			" exist. Please create their account before adding their car.", true
 
-	case app.CarActivePermit:
-		return http.StatusBadRequest, "Cannot create a permit during these dates" +
-			" because this car has at least one active permit during that time.", true
-
 	case app.PermitTooLong:
 		return http.StatusBadRequest, fmt.Sprintf("Error: Requests cannot be longer than %d days,"+
 			" unless there is an exception."+
