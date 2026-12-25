@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/dannyvelas/parkspot-backend/app"
 	"github.com/dannyvelas/parkspot-backend/models"
@@ -73,30 +72,20 @@ func (h permitHandler) getOne() http.HandlerFunc {
 
 func (h permitHandler) create() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var newPermitReq struct {
-			ResidentID      string    `json:"residentID"`
-			CarID           string    `json:"carID"`
-			LicensePlate    string    `json:"licensePlate"`
-			Color           string    `json:"color"`
-			Make            string    `json:"make"`
-			Model           string    `json:"model"`
-			StartDate       time.Time `json:"startDate"`
-			EndDate         time.Time `json:"endDate"`
-			ExceptionReason string    `json:"exceptionReason,omitempty"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&newPermitReq); err != nil {
+		var desiredPermit app.CreatePermitRequest
+		if err := json.NewDecoder(r.Body).Decode(&desiredPermit); err != nil {
 			respondError(w, r, Malformed("NewPermitReq"))
 			return
 		}
-		if newPermitReq.CarID != "" && !util.IsUUIDV4(newPermitReq.CarID) {
+		if desiredPermit.CarID != "" && !util.IsUUIDV4(desiredPermit.CarID) {
 			respondError(w, r, IDNotUUID)
 			return
 		}
-		if newPermitReq.CarID == "" && newPermitReq.LicensePlate == "" {
+		if desiredPermit.CarID == "" && desiredPermit.LicensePlate == "" {
 			respondError(w, r, app.InvalidFields{Message: "One or more missing fields: licensePlate"})
 			return
 		}
-		if newPermitReq.ResidentID != "" && !models.IsResidentID(newPermitReq.ResidentID) {
+		if desiredPermit.ResidentID != "" && !models.IsResidentID(desiredPermit.ResidentID) {
 			respondError(w, r, InvalidResID)
 			return
 		}
@@ -107,18 +96,7 @@ func (h permitHandler) create() http.HandlerFunc {
 			return
 		}
 
-		desiredPermit := models.Permit{
-			ResidentID:      newPermitReq.ResidentID,
-			LicensePlate:    newPermitReq.LicensePlate,
-			Color:           newPermitReq.Color,
-			Make:            newPermitReq.Make,
-			Model:           newPermitReq.Model,
-			StartDate:       newPermitReq.StartDate,
-			EndDate:         newPermitReq.EndDate,
-			ExceptionReason: newPermitReq.ExceptionReason,
-		}
-
-		createdPermit, err := h.permitService.Create(actor, desiredPermit, newPermitReq.CarID)
+		createdPermit, err := h.permitService.Create(actor, desiredPermit)
 		if err != nil {
 			respondError(w, r, err)
 			return
