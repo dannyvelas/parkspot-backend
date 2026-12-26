@@ -10,7 +10,6 @@ import (
 	"github.com/dannyvelas/parkspot-backend/config"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage/psql"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"github.com/testcontainers/testcontainers-go"
@@ -30,7 +29,7 @@ func TestPermitRouter(t *testing.T) {
 func (suite *permitRouterSuite) SetupSuite() {
 	c, err := config.NewConfig()
 	if err != nil {
-		log.Fatal().Msg(err.Error())
+		suite.T().Fatalf("error getting config: %v", err)
 	}
 
 	container, database, err := psql.NewSandboxDatabase()

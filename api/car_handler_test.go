@@ -11,7 +11,6 @@ import (
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage/psql"
 	"github.com/dannyvelas/parkspot-backend/util"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"github.com/testcontainers/testcontainers-go"
@@ -31,7 +30,7 @@ func TestCarRouter(t *testing.T) {
 func (suite *carRouterSuite) SetupSuite() {
 	c, err := config.NewConfig()
 	if err != nil {
-		log.Fatal().Msg(err.Error())
+		suite.T().Fatalf("error getting config: %v", err)
 	}
 
 	// configure and start container
@@ -52,7 +51,7 @@ func (suite *carRouterSuite) SetupSuite() {
 
 	// owner of car must exist before creating test car
 	if _, err := suite.app.ResidentService.Create(adminActor, models.TestResident); err != nil {
-		log.Fatal().Msgf("error creating test resident: %v", err.Error())
+		suite.T().Fatalf("error creating test resident: %v", err)
 	}
 }
 
