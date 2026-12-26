@@ -16,7 +16,6 @@ import (
 	"github.com/dannyvelas/parkspot-backend/storage/psql"
 	"github.com/dannyvelas/parkspot-backend/util"
 	"github.com/google/go-cmp/cmp"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"github.com/testcontainers/testcontainers-go"
@@ -36,7 +35,7 @@ func TestAuthRouter(t *testing.T) {
 func (suite *authRouterSuite) SetupSuite() {
 	c, err := config.NewConfig()
 	if err != nil {
-		log.Fatal().Msg(err.Error())
+		suite.T().Fatalf("error getting config: %v", err)
 	}
 
 	// configure and start container
@@ -56,11 +55,11 @@ func (suite *authRouterSuite) SetupSuite() {
 	suite.testServer = httptest.NewServer(router)
 
 	if _, err := suite.app.AdminService.Create(models.TestAdmin); err != nil {
-		log.Fatal().Msgf("error creating test admin: %v", err.Error())
+		suite.T().Fatalf("error creating test admin: %v", err)
 	}
 
 	if _, err := suite.app.ResidentService.Create(adminActor, models.TestResident); err != nil {
-		log.Fatal().Msgf("error creating test resident: %v", err.Error())
+		suite.T().Fatalf("error creating test resident: %v", err)
 	}
 }
 
