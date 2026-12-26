@@ -26,6 +26,9 @@ proxy:
     path: /up
     interval: 1
     timeout: 5
+  logging:
+    response_headers:
+      - X-Actor-Id
 
 builder:
   arch: amd64
