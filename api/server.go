@@ -55,6 +55,7 @@ func newRouter(c config.Config, app app.App) (router *chi.Mux) {
 		MaxAge:           300,
 	}))
 	router.Use(metricsMiddleware)
+	router.Use(loggerMiddleware)
 
 	// handlers
 	authMiddleware := newAuthMiddleware(app.JWTService)

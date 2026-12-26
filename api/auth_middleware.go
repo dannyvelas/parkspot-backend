@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/dannyvelas/parkspot-backend/app"
+	"github.com/rs/zerolog/log"
 )
 
 type authMiddleware struct {
@@ -36,9 +37,13 @@ func (m authMiddleware) authenticate(next http.Handler) http.Handler {
 			return
 		}
 
+		w.Header().Set("X-Actor-Id", accessPayload.ID)
+
 		ctx := r.Context()
-		updatedCtx := ctxWithAccessPayload(ctx, accessPayload)
-		updatedReq := r.WithContext(updatedCtx)
+		loggerWithID := log.Ctx(ctx).With().Str("actor_id", accessPayload.ID).Logger()
+		ctxWithLogger := loggerWithID.WithContext(ctx)
+		ctxWithPayload := ctxWithAccessPayload(ctxWithLogger, accessPayload)
+		updatedReq := r.WithContext(ctxWithPayload)
 
 		next.ServeHTTP(w, updatedReq)
 	})

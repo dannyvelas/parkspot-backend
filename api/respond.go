@@ -24,18 +24,18 @@ func respondJSON(w http.ResponseWriter, r *http.Request, statusCode int, data an
 	body, err := json.Marshal(data)
 	if err != nil {
 		unhandledErrorsTotal.WithLabelValues(routePattern(r), errorLabel(err)).Inc()
-		log.Error().Msgf("Error encoding response: %s", err)
+		log.Ctx(r.Context()).Error().Msgf("Error encoding response: %s", err)
 
 		w.WriteHeader(http.StatusInternalServerError)
 		if _, err := io.WriteString(w, "Internal Server Error"); err != nil {
-			log.Error().Msgf("Error sending Internal Server Error response: %q", err)
+			log.Ctx(r.Context()).Error().Msgf("Error sending Internal Server Error response: %q", err)
 		}
 		return
 	}
 
 	w.WriteHeader(statusCode)
 	if _, err := w.Write(body); err != nil {
-		log.Error().Msgf("Error writing response: %s", err)
+		log.Ctx(r.Context()).Error().Msgf("Error writing response: %s", err)
 	}
 }
 
@@ -51,7 +51,8 @@ func respondError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 
 	unhandledErrorsTotal.WithLabelValues(routePattern(r), errorLabel(err)).Inc()
-	log.Error().Msg(err.Error())
+	log.Ctx(r.Context()).Error().Msg(err.Error())
+
 	respondJSON(w, r, http.StatusInternalServerError, "Internal Server Error")
 }
 
