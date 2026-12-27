@@ -157,6 +157,14 @@
   - time of check of whether a resident has two active permits is different to time of insertion
   - time of check of whether a resident has enough days is different to time of insertion
   - time of check of whether a car has an overlapping permit is different to time of insertion
+- [ ] fix annoying user behavior where:
+ - resident creates a permit to associate to a car that will be created alongside the permit. this car is a "black toyota corolla" with LP ABC 
+ - resident realizes that they put the wrong car information. license plate was correct but they meant to put "yellow nissan armada".
+ - resident can't delete previous permit but they can create a new permit for the correct car information. so they create a new permit for the same dates, they opt to create a new car alongside the permit, they put license plate "ABC" and put "yellow nissan armada" for the other fields
+ - parkspot creates a duplicate of the existing permit and now resident is stuck.
+  honestly, to fix this, i'll probably just
+  1. remove the requirement that "a residents' cars' license plates must all be unique"
+  2. remove the parkspot logic that says: "if a resident tries to create a new car when creating a permit and puts an existing license plate, the information of the existing car will be used".
 - [ ] (maybe) maybe make it so that the check of whether a resident has unlimited days happen in "app" again, instead of having it happen at time of insertion. its safe to do this is because there is no database operation that could happen in between the "resident has unlimited days" check and the "insert permit" operation, that would make the "insert permit" operation an invalid operation. e.g. even if this worst-case scenario happened:
   - request `A` to change a resident from unlimDays=true to false
   - in parallel, request `B` to create a permit for that resident
@@ -165,7 +173,11 @@
   - `B`: insert permit
   it doesn't really matter. this would be the same exact result in the database if both operations happened sequentially. Specifically if request `B` happened, and once it's done, request `A` happened. doing this might make repo code less complicated. why have something live in the storage layer when it can live in the app layer? honestly not sure. perhaps it's better as-is. decide first.
 - [ ] make the `Create` function in `app/permit.go` send a variant type to `permit_repo.Create()` like `ExistingCar{ID: "..."} | NewCar{LicensePlate: "...", Color,...}`. instead of making it check `plan.Permit.CarID` for emptiness
-- [ ] make the `createPermit` function in `api/permit_handler.go` send a variant type to `permitService.Create()` like `ExistingCar{ID: "..."} | NewCar{LicensePlate: "...", Color,...}`. instead of making it check `Permit.CarID` for emptiness
+- [✗] make the `createPermit` function in `api/permit_handler.go` send a variant type to `permitService.Create()` like `ExistingCar{ID: "..."} | NewCar{LicensePlate: "...", Color,...}`. instead of making it check `Permit.CarID` for emptiness.
+   - decided not to do this.
+   - to do this, it would've been most elegant for the JSON request itself to have the `ExistingCar|NewCar` variant embedded in it. that way, the only thing that "api" needs to do is unmarhsal and pass the value to "app". However, JSON doesn't natively support sum types. So, the closest thing you could do is have an "AssociatedCar" field which has a "tag" or a "kind" field which communicates which of the two variants it is. Next, in Go you would have to either override the default `UnmarshalJSON` function or marshal into a basic type that you then convert to a type that has the variant in it. both of these are kind-of annoying and are a lot of boilerplate. it turns out that the most idiomatic way to have this in a JSON contract is to have it the way we already have it.
+   - so given that we decided not to change the JSON contract, we would just have to convert the incoming request as-is to a new type which has the variant. again, this was annoying and made us have a new error case "what if the associatedCar.kind" field is a value we dont recognize". it also doesn't buy any new useful functionality. there's no exhaustiveness checking anyway.
+   - so instead created a new type `CreatePermitRequest`. its defined in the "app" package. the "api" package marshals an incoming create permit request to this type. it uses this type as an argument to "app".
 - [✗] right now there could be this worst-case scenario:
       - request `A` comes in to create a car with license plate `ABC`
       - request `B` comes in to create a permit for license plate `ABC`
@@ -188,7 +200,8 @@
 - [✗] probably use docker-compose to initialize test container in app/test\_helpers.go. right now, each test creates its own throwaway docker container on its own port. this allows the tests of multiple packages to run in parallel. if we use docker-compose, they will all collide on the same port
 - [ ] persist last sign-in time for residents/admins (e.g. `last_sign_in_at` on `resident`/`admin`, updated on login) for security monitoring and audit purposes
 - [x] remove prodmigration stuff from makefile and add a new entry entrypoint to this project that runs go-lang migrate internally. that way whatever server runs this doesn't need to have the golang-migrate binary
-- [ ] a permit being created in the middle of a container being evicted because of a new deployment, will follow-through being created
+- [x] a permit being created in the middle of a container being evicted because of a new deployment, will follow-through being created.
+  - DONE: this is already the case. http.ShutdownGracefully will stop receiving new connections and wait for existing requests to continue (unless they last longer than 30s but they shouldn't). kamal-proxy is also configured to wait 30 seconds for existing connections to terminate via `drain_timeout`)
 - [ ] (DEPLOY) switch the Postgres accessory's storage in `ops/deploy.yml` from a bind-mounted directory to a named Docker volume -- not urgent, the bind mount already persists data correctly; this is a portability/permissions nicety, not a data-loss risk. Requires copying the real data into the new volume before any reboot that uses it, or the accessory would boot against an empty volume. See specs/003-automated-deployment-pipeline/tasks.md T030.
 - [ ] (DEPLOY) before ever bumping the Postgres accessory's pinned image tag in `ops/deploy.yml`, verify the upgrade path first. A minor/patch bump (e.g. `17.6` -> `17.7`) is safe to just reboot. A major bump (e.g. `17.x` -> `18.x`) is not -- Postgres refuses to start a newer major version against an older major version's on-disk data, you'd need `pg_upgrade` or a dump/restore first. Never tested either path for real yet. See specs/003-automated-deployment-pipeline/tasks.md T031.
 - [ ] (DEPLOY) the backup accessory's `scheduler.sh` fails silently right now -- if `backup.sh` exits non-zero, it logs one line to stderr (visible via `docker logs backup`) and just waits for tomorrow; nothing notifies anyone, you'd only find out by checking the container's logs by hand.
