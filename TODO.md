@@ -195,6 +195,9 @@
   honestly, to fix this, i'll probably just
   1. remove the requirement that "a residents' cars' license plates must all be unique"
   2. remove the parkspot logic that says: "if a resident tries to create a new car when creating a permit and puts an existing license plate, the information of the existing car will be used".
+- [ ] figure out a way to capture this data: "what are the requests that are being rejected by expected errors in parkspot right now". determine if this should be logging or persisted in some other way.
+- [ ] right now we capture "what requests are users making right now" by looking at kamal-proxy logs. determine if there is another, better way for this
+- [ ] make it less likely for residents to double-submit
 - [ ] (maybe) maybe make it so that the check of whether a resident has unlimited days happen in "app" again, instead of having it happen at time of insertion. its safe to do this is because there is no database operation that could happen in between the "resident has unlimited days" check and the "insert permit" operation, that would make the "insert permit" operation an invalid operation. e.g. even if this worst-case scenario happened:
   - request `A` to change a resident from unlimDays=true to false
   - in parallel, request `B` to create a permit for that resident
@@ -206,10 +209,6 @@
 - [ ] probably make repo functions free functions that can call eachother
 - [ ] switch from BIGINT to TIMESTAMPTZ
 - [ ] check how this codebase might look different if we used clojure. could it have helped us avoid duplication problems, like the fact that we forgot to add a check for "all patch fields empty" at the top of the admin "Update" function?
-- [ ] i think the quota_ledger design needs another look. admins should be able to set a given resident's days to an exact number, instead of saying +5 days, -4 days or whatever.
-- [ ] make emails from uptime actually page me to wake me up in the middle of the night
-- [ ] figure out some way to trigger a banner on parkspot if it seems like it is down or having an incident
-- [ ] call james to figure out how we can give security a way to determine whether its true that the app is up or down
 - [ ] persist last sign-in time for residents/admins (e.g. `last_sign_in_at` on `resident`/`admin`, updated on login) for security monitoring and audit purposes
 - [ ] (DEPLOY) switch the Postgres accessory's storage in `ops/deploy.yml` from a bind-mounted directory to a named Docker volume -- not urgent, the bind mount already persists data correctly; this is a portability/permissions nicety, not a data-loss risk. Requires copying the real data into the new volume before any reboot that uses it, or the accessory would boot against an empty volume. See specs/003-automated-deployment-pipeline/tasks.md T030.
 - [ ] (DEPLOY) before ever bumping the Postgres accessory's pinned image tag in `ops/deploy.yml`, verify the upgrade path first. A minor/patch bump (e.g. `17.6` -> `17.7`) is safe to just reboot. A major bump (e.g. `17.x` -> `18.x`) is not -- Postgres refuses to start a newer major version against an older major version's on-disk data, you'd need `pg_upgrade` or a dump/restore first. Never tested either path for real yet. See specs/003-automated-deployment-pipeline/tasks.md T031.
@@ -217,6 +216,11 @@
 - [ ] (DEPLOY) wire `reserved_ip_id` directly onto `vultr_instance.server` in infra's `modules/server/main.tf`, so a future VM replacement automatically comes up on these same addresses. The server's v4 and v6 addresses are already converted to Vultr Reserved IPs (tracked as `vultr_reserved_ip.main_v4`/`main_v6`), but setting `reserved_ip_id` on the instance itself forces a one-time replacement of the instance (that argument is `ForceNew`), which would wipe the Postgres data currently on the VM's root disk. Do this at the same time as moving Postgres off the root disk (block storage or managed Postgres), so both land in the same deliberate instance swap instead of two separate disruptions.
 - [ ] make front-end be SPA because it doesn't need the complexity of SSR
 - [ ] make frontend be in the same repo as backend
+## next year
+- [ ] i think the quota_ledger design needs another look. admins should be able to set a given resident's days to an exact number, instead of saying +5 days, -4 days or whatever.
+- [ ] make emails from uptime actually page me to wake me up in the middle of the night
+- [ ] figure out some way to trigger a banner on parkspot if it seems like it is down or having an incident
+- [ ] call james to figure out how we can give security a way to determine whether its true that the app is up or down
 ## Testing
 - [✓] add test that resident can have two active permits at one time, but no more
 - [✓] (fix) make sure that when a resident is creating a car via a new permit with a repeat license plate, that there is an adequate warning returned that's not 500 internal server error
