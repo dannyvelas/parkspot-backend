@@ -157,6 +157,36 @@
   - time of check of whether a resident has two active permits is different to time of insertion
   - time of check of whether a resident has enough days is different to time of insertion
   - time of check of whether a car has an overlapping permit is different to time of insertion
+- [✗] make the `createPermit` function in `api/permit_handler.go` send a variant type to `permitService.Create()` like `ExistingCar{ID: "..."} | NewCar{LicensePlate: "...", Color,...}`. instead of making it check `Permit.CarID` for emptiness.
+   - decided not to do this.
+   - to do this, it would've been most elegant for the JSON request itself to have the `ExistingCar|NewCar` variant embedded in it. that way, the only thing that "api" needs to do is unmarhsal and pass the value to "app". However, JSON doesn't natively support sum types. So, the closest thing you could do is have an "AssociatedCar" field which has a "tag" or a "kind" field which communicates which of the two variants it is. Next, in Go you would have to either override the default `UnmarshalJSON` function or marshal into a basic type that you then convert to a type that has the variant in it. both of these are kind-of annoying and are a lot of boilerplate. it turns out that the most idiomatic way to have this in a JSON contract is to have it the way we already have it.
+   - so given that we decided not to change the JSON contract, we would just have to convert the incoming request as-is to a new type which has the variant. again, this was annoying and made us have a new error case "what if the associatedCar.kind" field is a value we dont recognize". it also doesn't buy any new useful functionality. there's no exhaustiveness checking anyway.
+   - so instead created a new type `CreatePermitRequest`. its defined in the "app" package. the "api" package marshals an incoming create permit request to this type. it uses this type as an argument to "app".
+- [✗] right now there could be this worst-case scenario:
+      - request `A` comes in to create a car with license plate `ABC`
+      - request `B` comes in to create a permit for license plate `ABC`
+      - `B` checks if car exists, it sees that it doesn't
+      - `A` creates car
+      - `B` creates car before creating license plate but then fails because it sees that car already exists
+      thinking of just moving this logic (which checks if a given car already exists) into `Create()` function in `storage/psql/permit_repo.go`. that way, it can happen atomically with permit creation. small consideration: if the "app" package receives a `desiredCar` where `{CarID: "", LicensePlate: "ABC"...}`,it's possible that a car with license plate `"ABC"` already exists in the database. if so, then it wouldn't make sense for "app" to validate the fields of this `desiredCar` because no new car would be created. Presumably the associated car was already vetted. However, since this TODO item would be removing the logic of querying the database, the "app" code can't know. so i'm deciding as a rule that if "`permitService`" ever receives a `desiredCar` without a `CarID` but every other field, it should validate the entire car, assuming the worst - that the car would be created. better for it to be wrong and validate fields that wouldn't even be used, than for it to not validate when it should've because the car is being created.
+    - decided not to do this. see `notes/vault/potential-data-races-that-might-make-permit-creation-fail.md`
+- [x] remove carID column from permit
+- [x] removing parking days counting for cars
+- [x] start using require in resident\_test
+- [✗] move visitor tests from `api/` to `app/`, if test does not focus on any HTTP-related logic. wont do: nothing to move
+- [✗] probably use docker-compose to initialize test container in app/test\_helpers.go. right now, each test creates its own throwaway docker container on its own port. this allows the tests of multiple packages to run in parallel. if we use docker-compose, they will all collide on the same port
+- [x] remove prodmigration stuff from makefile and add a new entry entrypoint to this project that runs go-lang migrate internally. that way whatever server runs this doesn't need to have the golang-migrate binary
+- [x] a permit being created in the middle of a container being evicted because of a new deployment, will follow-through being created.
+  - DONE: this is already the case. http.ShutdownGracefully will stop receiving new connections and wait for existing requests to continue (unless they last longer than 30s but they shouldn't). kamal-proxy is also configured to wait 30 seconds for existing connections to terminate via `drain_timeout`)
+- [x] (DEPLOY) consider a dead-man's-switch ping (e.g. healthchecks.io, free tier) from inside `backup.sh` on success -- catches the backup accessory not running at all (container stopped, image failed to pull, etc.), not just a failed run, which a self-reported Slack alert from inside the container can't catch since it depends on the container running in the first place.
+- [x] (DEPLOY) `ops/backup/Dockerfile`'s image (the backup accessory) isn't built or pushed anywhere yet. Kamal accessories only ever `docker pull` a pre-existing image, never build one locally -- so `kamal setup`/`deploy` will fail to pull `ghcr.io/dannyvelas/parkspot-backup:latest` until something builds and pushes it, most likely `.github/workflows/deploy.yml` alongside the main app's image. Not wired into CI yet. DONE: added as a step in `.github/workflows/deploy.yml`, before `kamal deploy`.
+- [x] split seed-data migrations (000002-000006) out of `migrations/` into a separate seed script/target, so `migrations/` is schema-only. this would let `storage/psql/database.go`'s `CreateSchemas` call the plain, un-special-cased migrate path instead of skipping specific files, and would let `.prodmigrations`/`migrate_prod_up_step` retire too, since prod could then just run every migration normally
+- [x] see if we should do what application-progress-backend does where we don't have duplicates of storage / models data types.
+  - DONE: answer no. storage types are different to models types. the duplication is warranted. we dont want to complect them
+- [x] see if there are any other differences to application-progress-backend.
+  - one difference is that application-progress-backend has logging middleware. but we just added that.
+- [x] decide if you want RPC
+  - decided not to. complexity that i dont need. if i really wanted types generated, there's easier ways to get it too
 - [ ] fix annoying user behavior where:
  - resident creates a permit to associate to a car that will be created alongside the permit. this car is a "black toyota corolla" with LP ABC 
  - resident realizes that they put the wrong car information. license plate was correct but they meant to put "yellow nissan armada".
@@ -173,46 +203,20 @@
   - `B`: insert permit
   it doesn't really matter. this would be the same exact result in the database if both operations happened sequentially. Specifically if request `B` happened, and once it's done, request `A` happened. doing this might make repo code less complicated. why have something live in the storage layer when it can live in the app layer? honestly not sure. perhaps it's better as-is. decide first.
 - [ ] make the `Create` function in `app/permit.go` send a variant type to `permit_repo.Create()` like `ExistingCar{ID: "..."} | NewCar{LicensePlate: "...", Color,...}`. instead of making it check `plan.Permit.CarID` for emptiness
-- [✗] make the `createPermit` function in `api/permit_handler.go` send a variant type to `permitService.Create()` like `ExistingCar{ID: "..."} | NewCar{LicensePlate: "...", Color,...}`. instead of making it check `Permit.CarID` for emptiness.
-   - decided not to do this.
-   - to do this, it would've been most elegant for the JSON request itself to have the `ExistingCar|NewCar` variant embedded in it. that way, the only thing that "api" needs to do is unmarhsal and pass the value to "app". However, JSON doesn't natively support sum types. So, the closest thing you could do is have an "AssociatedCar" field which has a "tag" or a "kind" field which communicates which of the two variants it is. Next, in Go you would have to either override the default `UnmarshalJSON` function or marshal into a basic type that you then convert to a type that has the variant in it. both of these are kind-of annoying and are a lot of boilerplate. it turns out that the most idiomatic way to have this in a JSON contract is to have it the way we already have it.
-   - so given that we decided not to change the JSON contract, we would just have to convert the incoming request as-is to a new type which has the variant. again, this was annoying and made us have a new error case "what if the associatedCar.kind" field is a value we dont recognize". it also doesn't buy any new useful functionality. there's no exhaustiveness checking anyway.
-   - so instead created a new type `CreatePermitRequest`. its defined in the "app" package. the "api" package marshals an incoming create permit request to this type. it uses this type as an argument to "app".
-- [✗] right now there could be this worst-case scenario:
-      - request `A` comes in to create a car with license plate `ABC`
-      - request `B` comes in to create a permit for license plate `ABC`
-      - `B` checks if car exists, it sees that it doesn't
-      - `A` creates car
-      - `B` creates car before creating license plate but then fails because it sees that car already exists
-      thinking of just moving this logic (which checks if a given car already exists) into `Create()` function in `storage/psql/permit_repo.go`. that way, it can happen atomically with permit creation. small consideration: if the "app" package receives a `desiredCar` where `{CarID: "", LicensePlate: "ABC"...}`,it's possible that a car with license plate `"ABC"` already exists in the database. if so, then it wouldn't make sense for "app" to validate the fields of this `desiredCar` because no new car would be created. Presumably the associated car was already vetted. However, since this TODO item would be removing the logic of querying the database, the "app" code can't know. so i'm deciding as a rule that if "`permitService`" ever receives a `desiredCar` without a `CarID` but every other field, it should validate the entire car, assuming the worst - that the car would be created. better for it to be wrong and validate fields that wouldn't even be used, than for it to not validate when it should've because the car is being created.
-    - decided not to do this. see `notes/vault/potential-data-races-that-might-make-permit-creation-fail.md`
 - [ ] probably make repo functions free functions that can call eachother
-- [x] remove carID column from permit
-- [x] removing parking days counting for cars
 - [ ] switch from BIGINT to TIMESTAMPTZ
 - [ ] check how this codebase might look different if we used clojure. could it have helped us avoid duplication problems, like the fact that we forgot to add a check for "all patch fields empty" at the top of the admin "Update" function?
 - [ ] i think the quota_ledger design needs another look. admins should be able to set a given resident's days to an exact number, instead of saying +5 days, -4 days or whatever.
 - [ ] make emails from uptime actually page me to wake me up in the middle of the night
 - [ ] figure out some way to trigger a banner on parkspot if it seems like it is down or having an incident
 - [ ] call james to figure out how we can give security a way to determine whether its true that the app is up or down
-- [x] start using require in resident\_test
-- [✗] move visitor tests from `api/` to `app/`, if test does not focus on any HTTP-related logic. wont do: nothing to move
-- [✗] probably use docker-compose to initialize test container in app/test\_helpers.go. right now, each test creates its own throwaway docker container on its own port. this allows the tests of multiple packages to run in parallel. if we use docker-compose, they will all collide on the same port
 - [ ] persist last sign-in time for residents/admins (e.g. `last_sign_in_at` on `resident`/`admin`, updated on login) for security monitoring and audit purposes
-- [x] remove prodmigration stuff from makefile and add a new entry entrypoint to this project that runs go-lang migrate internally. that way whatever server runs this doesn't need to have the golang-migrate binary
-- [x] a permit being created in the middle of a container being evicted because of a new deployment, will follow-through being created.
-  - DONE: this is already the case. http.ShutdownGracefully will stop receiving new connections and wait for existing requests to continue (unless they last longer than 30s but they shouldn't). kamal-proxy is also configured to wait 30 seconds for existing connections to terminate via `drain_timeout`)
 - [ ] (DEPLOY) switch the Postgres accessory's storage in `ops/deploy.yml` from a bind-mounted directory to a named Docker volume -- not urgent, the bind mount already persists data correctly; this is a portability/permissions nicety, not a data-loss risk. Requires copying the real data into the new volume before any reboot that uses it, or the accessory would boot against an empty volume. See specs/003-automated-deployment-pipeline/tasks.md T030.
 - [ ] (DEPLOY) before ever bumping the Postgres accessory's pinned image tag in `ops/deploy.yml`, verify the upgrade path first. A minor/patch bump (e.g. `17.6` -> `17.7`) is safe to just reboot. A major bump (e.g. `17.x` -> `18.x`) is not -- Postgres refuses to start a newer major version against an older major version's on-disk data, you'd need `pg_upgrade` or a dump/restore first. Never tested either path for real yet. See specs/003-automated-deployment-pipeline/tasks.md T031.
 - [ ] (DEPLOY) the backup accessory's `scheduler.sh` fails silently right now -- if `backup.sh` exits non-zero, it logs one line to stderr (visible via `docker logs backup`) and just waits for tomorrow; nothing notifies anyone, you'd only find out by checking the container's logs by hand.
-- [x] (DEPLOY) consider a dead-man's-switch ping (e.g. healthchecks.io, free tier) from inside `backup.sh` on success -- catches the backup accessory not running at all (container stopped, image failed to pull, etc.), not just a failed run, which a self-reported Slack alert from inside the container can't catch since it depends on the container running in the first place.
-- [x] (DEPLOY) `ops/backup/Dockerfile`'s image (the backup accessory) isn't built or pushed anywhere yet. Kamal accessories only ever `docker pull` a pre-existing image, never build one locally -- so `kamal setup`/`deploy` will fail to pull `ghcr.io/dannyvelas/parkspot-backup:latest` until something builds and pushes it, most likely `.github/workflows/deploy.yml` alongside the main app's image. Not wired into CI yet. DONE: added as a step in `.github/workflows/deploy.yml`, before `kamal deploy`.
 - [ ] (DEPLOY) wire `reserved_ip_id` directly onto `vultr_instance.server` in infra's `modules/server/main.tf`, so a future VM replacement automatically comes up on these same addresses. The server's v4 and v6 addresses are already converted to Vultr Reserved IPs (tracked as `vultr_reserved_ip.main_v4`/`main_v6`), but setting `reserved_ip_id` on the instance itself forces a one-time replacement of the instance (that argument is `ForceNew`), which would wipe the Postgres data currently on the VM's root disk. Do this at the same time as moving Postgres off the root disk (block storage or managed Postgres), so both land in the same deliberate instance swap instead of two separate disruptions.
-- [x] split seed-data migrations (000002-000006) out of `migrations/` into a separate seed script/target, so `migrations/` is schema-only. this would let `storage/psql/database.go`'s `CreateSchemas` call the plain, un-special-cased migrate path instead of skipping specific files, and would let `.prodmigrations`/`migrate_prod_up_step` retire too, since prod could then just run every migration normally
-- see if we should do what demi-backend does where we don't have duplicates of storage / models data types.
-- see if there are any other differences to demi-backend.
-- make front-end be SPA because it doesn't need the complexity of SSR
-- make the front-end use RPC and be in the same repo as backend
+- [ ] make front-end be SPA because it doesn't need the complexity of SSR
+- [ ] make frontend be in the same repo as backend
 ## Testing
 - [✓] add test that resident can have two active permits at one time, but no more
 - [✓] (fix) make sure that when a resident is creating a car via a new permit with a repeat license plate, that there is an adequate warning returned that's not 500 internal server error
