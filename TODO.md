@@ -187,6 +187,14 @@
   - one difference is that application-progress-backend has logging middleware. but we just added that.
 - [x] decide if you want RPC
   - decided not to. complexity that i dont need. if i really wanted types generated, there's easier ways to get it too
+- [✗] (maybe) maybe make it so that the check of whether a resident has unlimited days happen in "app" again, instead of having it happen at time of insertion. its safe to do this is because there is no database operation that could happen in between the "resident has unlimited days" check and the "insert permit" operation, that would make the "insert permit" operation an invalid operation. e.g. even if this worst-case scenario happened:
+    - request `A` to change a resident from unlimDays=true to false
+    - in parallel, request `B` to create a permit for that resident
+    - `B`: checks the `unlimDays`, sees true
+    - `A`: switch `unlimDays` switched from true to false
+    - `B`: insert permit
+  - it doesn't really matter. this would be the same exact result in the database if both operations happened sequentially. Specifically if request `B` happened, and once it's done, request `A` happened. doing this might make repo code less complicated. why have something live in the storage layer when it can live in the app layer? honestly not sure. perhaps it's better as-is. decide first.
+  - DONE: decided not to do it. reasoning in ../notes/vault/deciding-whether-to-move-the-resident-unlimdays-check-out-of-storage.md
 - [ ] fix annoying user behavior where:
  - resident creates a permit to associate to a car that will be created alongside the permit. this car is a "black toyota corolla" with LP ABC 
  - resident realizes that they put the wrong car information. license plate was correct but they meant to put "yellow nissan armada".
@@ -198,13 +206,6 @@
 - [ ] figure out a way to capture this data: "what are the requests that are being rejected by expected errors in parkspot right now". determine if this should be logging or persisted in some other way.
 - [ ] right now we capture "what requests are users making right now" by looking at kamal-proxy logs. determine if there is another, better way for this
 - [ ] make it less likely for residents to double-submit
-- [ ] (maybe) maybe make it so that the check of whether a resident has unlimited days happen in "app" again, instead of having it happen at time of insertion. its safe to do this is because there is no database operation that could happen in between the "resident has unlimited days" check and the "insert permit" operation, that would make the "insert permit" operation an invalid operation. e.g. even if this worst-case scenario happened:
-  - request `A` to change a resident from unlimDays=true to false
-  - in parallel, request `B` to create a permit for that resident
-  - `B`: checks the `unlimDays`, sees true
-  - `A`: switch `unlimDays` switched from true to false
-  - `B`: insert permit
-  it doesn't really matter. this would be the same exact result in the database if both operations happened sequentially. Specifically if request `B` happened, and once it's done, request `A` happened. doing this might make repo code less complicated. why have something live in the storage layer when it can live in the app layer? honestly not sure. perhaps it's better as-is. decide first.
 - [ ] make the `Create` function in `app/permit.go` send a variant type to `permit_repo.Create()` like `ExistingCar{ID: "..."} | NewCar{LicensePlate: "...", Color,...}`. instead of making it check `plan.Permit.CarID` for emptiness
 - [ ] probably make repo functions free functions that can call eachother
 - [ ] switch from BIGINT to TIMESTAMPTZ
