@@ -52,26 +52,29 @@ func (suite *permitRepoTestSuite) TearDownTest() {
 
 func (suite *permitRepoTestSuite) TestCreate_RollsBackCarOnPermitInsertFailure() {
 	startDate := time.Now()
+
+	for i, lp := range []string{"txlp1filla", "txlp1fillb"} {
+		fillerPlan := storage.PermitCreationPlan{
+			AssociatedCar: storage.CarToCreate{LicensePlate: lp, Color: "color", Make: "make", Model: "model"},
+			ResidentID:    models.TestResident.ID,
+			StartDate:     startDate,
+			EndDate:       startDate.Add(24 * time.Hour),
+			PermitLength:  1,
+		}
+		_, err := suite.database.PermitRepo().Create(fillerPlan)
+		require.NoError(suite.T(), err, "filler permit %d failed", i)
+	}
+
 	plan := storage.PermitCreationPlan{
-		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp1", Color: "color", Make: "make", Model: "model"},
-		// the permit's ResidentID is deliberately different from (and nonexistent, unlike)
-		// NewCar's, so the car insert succeeds but the permit insert fails on its own FK
-		// violation. in production these would always match; here they're split on purpose,
-		// to prove the earlier, already-succeeded car insert gets rolled back too.
-		Permit: models.Permit{
-			ResidentID:   "ZZZZZZZZ",
-			LicensePlate: "txlp1",
-			Color:        "color",
-			Make:         "make",
-			Model:        "model",
-			StartDate:    startDate,
-			EndDate:      startDate.Add(24 * time.Hour),
-		},
-		PermitLength: 1,
+		AssociatedCar: storage.CarToCreate{LicensePlate: "txlp1", Color: "color", Make: "make", Model: "model"},
+		ResidentID:    models.TestResident.ID,
+		StartDate:     startDate,
+		EndDate:       startDate.Add(24 * time.Hour),
+		PermitLength:  1,
 	}
 
 	_, err := suite.database.PermitRepo().Create(plan)
-	require.Error(suite.T(), err)
+	require.ErrorIs(suite.T(), err, storage.ErrResidentTooManyActivePermits)
 
 	cars, err := suite.database.CarRepo().SelectWhere(models.CarFilter{LicensePlate: util.ToPtr("txlp1")}, storage.Page{})
 	require.NoError(suite.T(), err)
@@ -81,18 +84,11 @@ func (suite *permitRepoTestSuite) TestCreate_RollsBackCarOnPermitInsertFailure()
 func (suite *permitRepoTestSuite) TestCreate_CommitsOnSuccess() {
 	startDate := time.Now()
 	plan := storage.PermitCreationPlan{
-		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp2", Color: "color", Make: "make", Model: "model"},
-		Permit: models.Permit{
-			ResidentID:   models.TestResident.ID,
-			LicensePlate: "txlp2",
-			Color:        "color",
-			Make:         "make",
-			Model:        "model",
-			StartDate:    startDate,
-			EndDate:      startDate.Add(24 * time.Hour),
-			AffectsDays:  true,
-		},
-		PermitLength: 1,
+		AssociatedCar: storage.CarToCreate{LicensePlate: "txlp2", Color: "color", Make: "make", Model: "model"},
+		ResidentID:    models.TestResident.ID,
+		StartDate:     startDate,
+		EndDate:       startDate.Add(24 * time.Hour),
+		PermitLength:  1,
 	}
 
 	_, err := suite.database.PermitRepo().Create(plan)
@@ -103,36 +99,59 @@ func (suite *permitRepoTestSuite) TestCreate_CommitsOnSuccess() {
 	require.Len(suite.T(), cars, 1)
 }
 
+func (suite *permitRepoTestSuite) TestCreate_ExistingCar_SnapshotsCarsCurrentFieldsItself() {
+	startDate := time.Now()
+	setupPlan := storage.PermitCreationPlan{
+		AssociatedCar: storage.CarToCreate{LicensePlate: "txlp5", Color: "color", Make: "make", Model: "model"},
+		ResidentID:    models.TestResident.ID,
+		StartDate:     startDate,
+		EndDate:       startDate.Add(24 * time.Hour),
+		PermitLength:  1,
+	}
+	_, err := suite.database.PermitRepo().Create(setupPlan)
+	require.NoError(suite.T(), err)
+
+	car, err := suite.database.CarRepo().GetOneByLicensePlate(models.TestResident.ID, "txlp5")
+	require.NoError(suite.T(), err)
+
+	plan := storage.PermitCreationPlan{
+		AssociatedCar: storage.ExistingCar{CarID: car.ID},
+		ResidentID:    models.TestResident.ID,
+		StartDate:     startDate.Add(48 * time.Hour),
+		EndDate:       startDate.Add(72 * time.Hour),
+		PermitLength:  1,
+	}
+	createdPermit, err := suite.database.PermitRepo().Create(plan)
+	require.NoError(suite.T(), err)
+
+	require.Equal(suite.T(), car.LicensePlate, createdPermit.LicensePlate)
+	require.Equal(suite.T(), car.Color, createdPermit.Color)
+	require.Equal(suite.T(), car.Make, createdPermit.Make)
+	require.Equal(suite.T(), car.Model, createdPermit.Model)
+}
+
 func (suite *permitRepoTestSuite) TestCreate_NonOverlappingCarDates_Positive() {
 	startDate := time.Now()
 	firstPlan := storage.PermitCreationPlan{
-		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp6", Color: "color", Make: "make", Model: "model"},
-		Permit: models.Permit{
-			ResidentID:   models.TestResident.ID,
-			LicensePlate: "txlp6",
-			Color:        "color",
-			Make:         "make",
-			Model:        "model",
-			StartDate:    startDate,
-			EndDate:      startDate.Add(24 * time.Hour),
-		},
-		PermitLength: 1,
+		AssociatedCar: storage.CarToCreate{LicensePlate: "txlp6", Color: "color", Make: "make", Model: "model"},
+		ResidentID:    models.TestResident.ID,
+		StartDate:     startDate,
+		EndDate:       startDate.Add(24 * time.Hour),
+		PermitLength:  1,
 	}
 	_, err := suite.database.PermitRepo().Create(firstPlan)
 	require.NoError(suite.T(), err)
 
+	car, err := suite.database.CarRepo().GetOneByLicensePlate(models.TestResident.ID, "txlp6")
+	require.NoError(suite.T(), err)
+
 	// second permit's dates start strictly after the first's end, for the same car
 	secondPlan := storage.PermitCreationPlan{
-		Permit: models.Permit{
-			ResidentID:   models.TestResident.ID,
-			LicensePlate: "txlp6",
-			Color:        "color",
-			Make:         "make",
-			Model:        "model",
-			StartDate:    startDate.Add(48 * time.Hour),
-			EndDate:      startDate.Add(72 * time.Hour),
-		},
-		PermitLength: 1,
+		AssociatedCar: storage.ExistingCar{CarID: car.ID},
+		ResidentID:    models.TestResident.ID,
+		StartDate:     startDate.Add(48 * time.Hour),
+		EndDate:       startDate.Add(72 * time.Hour),
+		PermitLength:  1,
 	}
 	_, err = suite.database.PermitRepo().Create(secondPlan)
 	require.NoError(suite.T(), err)
@@ -142,32 +161,20 @@ func (suite *permitRepoTestSuite) TestCreate_ResidentTwoActivePermits_ReturnsToo
 	startDate := time.Now()
 	for i, lp := range []string{"txlp7", "txlp8"} {
 		plan := storage.PermitCreationPlan{
-			NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: lp, Color: "color", Make: "make", Model: "model"},
-			Permit: models.Permit{
-				ResidentID:   models.TestResident.ID,
-				LicensePlate: lp,
-				Color:        "color",
-				Make:         "make",
-				Model:        "model",
-				StartDate:    startDate,
-				EndDate:      startDate.Add(24 * time.Hour),
-			},
+			AssociatedCar: storage.CarToCreate{LicensePlate: lp, Color: "color", Make: "make", Model: "model"},
+			ResidentID:    models.TestResident.ID,
+			StartDate:     startDate,
+			EndDate:       startDate.Add(24 * time.Hour),
 		}
 		_, err := suite.database.PermitRepo().Create(plan)
 		require.NoError(suite.T(), err, "filler permit %d failed", i)
 	}
 
 	thirdPlan := storage.PermitCreationPlan{
-		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp9", Color: "color", Make: "make", Model: "model"},
-		Permit: models.Permit{
-			ResidentID:   models.TestResident.ID,
-			LicensePlate: "txlp9",
-			Color:        "color",
-			Make:         "make",
-			Model:        "model",
-			StartDate:    startDate,
-			EndDate:      startDate.Add(24 * time.Hour),
-		},
+		AssociatedCar: storage.CarToCreate{LicensePlate: "txlp9", Color: "color", Make: "make", Model: "model"},
+		ResidentID:    models.TestResident.ID,
+		StartDate:     startDate,
+		EndDate:       startDate.Add(24 * time.Hour),
 	}
 	_, err := suite.database.PermitRepo().Create(thirdPlan)
 	require.ErrorIs(suite.T(), err, storage.ErrResidentTooManyActivePermits)
@@ -176,32 +183,24 @@ func (suite *permitRepoTestSuite) TestCreate_ResidentTwoActivePermits_ReturnsToo
 func (suite *permitRepoTestSuite) TestCreate_NonexistentResident_ReturnsReferenceNotFound() {
 	startDate := time.Now()
 	setupPlan := storage.PermitCreationPlan{
-		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp11", Color: "color", Make: "make", Model: "model"},
-		Permit: models.Permit{
-			ResidentID:   models.TestResident.ID,
-			LicensePlate: "txlp11",
-			Color:        "color",
-			Make:         "make",
-			Model:        "model",
-			StartDate:    startDate,
-			EndDate:      startDate.Add(24 * time.Hour),
-		},
-		PermitLength: 1,
+		AssociatedCar: storage.CarToCreate{LicensePlate: "txlp11", Color: "color", Make: "make", Model: "model"},
+		ResidentID:    models.TestResident.ID,
+		StartDate:     startDate,
+		EndDate:       startDate.Add(24 * time.Hour),
+		PermitLength:  1,
 	}
 	_, err := suite.database.PermitRepo().Create(setupPlan)
 	require.NoError(suite.T(), err)
 
+	car, err := suite.database.CarRepo().GetOneByLicensePlate(models.TestResident.ID, "txlp11")
+	require.NoError(suite.T(), err)
+
 	plan := storage.PermitCreationPlan{
-		Permit: models.Permit{
-			ResidentID:   "ZZZZZZZZ",
-			LicensePlate: "txlp11",
-			Color:        "color",
-			Make:         "make",
-			Model:        "model",
-			StartDate:    startDate.Add(48 * time.Hour),
-			EndDate:      startDate.Add(72 * time.Hour),
-		},
-		PermitLength: 1,
+		AssociatedCar: storage.ExistingCar{CarID: car.ID},
+		ResidentID:    "ZZZZZZZZ",
+		StartDate:     startDate.Add(48 * time.Hour),
+		EndDate:       startDate.Add(72 * time.Hour),
+		PermitLength:  1,
 	}
 	_, err = suite.database.PermitRepo().Create(plan)
 	require.ErrorIs(suite.T(), err, storage.ErrReferenceNotFound)
@@ -210,18 +209,11 @@ func (suite *permitRepoTestSuite) TestCreate_NonexistentResident_ReturnsReferenc
 func (suite *permitRepoTestSuite) TestDelete_SubtractsResidentDaysAndRemovesPermit() {
 	startDate := time.Now()
 	plan := storage.PermitCreationPlan{
-		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp3", Color: "color", Make: "make", Model: "model"},
-		Permit: models.Permit{
-			ResidentID:   models.TestResident.ID,
-			LicensePlate: "txlp3",
-			Color:        "color",
-			Make:         "make",
-			Model:        "model",
-			StartDate:    startDate,
-			EndDate:      startDate.Add(72 * time.Hour),
-			AffectsDays:  true,
-		},
-		PermitLength: 3,
+		AssociatedCar: storage.CarToCreate{LicensePlate: "txlp3", Color: "color", Make: "make", Model: "model"},
+		ResidentID:    models.TestResident.ID,
+		StartDate:     startDate,
+		EndDate:       startDate.Add(72 * time.Hour),
+		PermitLength:  3,
 	}
 
 	createdPermit, err := suite.database.PermitRepo().Create(plan)
@@ -243,18 +235,11 @@ func (suite *permitRepoTestSuite) TestDelete_SubtractsResidentDaysAndRemovesPerm
 func (suite *permitRepoTestSuite) TestDelete_SucceedsWhenCarAlreadyDeleted() {
 	startDate := time.Now()
 	plan := storage.PermitCreationPlan{
-		NewCar: &models.Car{ResidentID: models.TestResident.ID, LicensePlate: "txlp4", Color: "color", Make: "make", Model: "model"},
-		Permit: models.Permit{
-			ResidentID:   models.TestResident.ID,
-			LicensePlate: "txlp4",
-			Color:        "color",
-			Make:         "make",
-			Model:        "model",
-			StartDate:    startDate,
-			EndDate:      startDate.Add(24 * time.Hour),
-			AffectsDays:  true,
-		},
-		PermitLength: 1,
+		AssociatedCar: storage.CarToCreate{LicensePlate: "txlp4", Color: "color", Make: "make", Model: "model"},
+		ResidentID:    models.TestResident.ID,
+		StartDate:     startDate,
+		EndDate:       startDate.Add(24 * time.Hour),
+		PermitLength:  1,
 	}
 
 	createdPermit, err := suite.database.PermitRepo().Create(plan)

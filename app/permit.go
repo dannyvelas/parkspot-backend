@@ -133,8 +133,10 @@ func (s PermitService) Create(actor AccessPayload, desiredPermit CreatePermitReq
 	createdPermit, err := s.permitRepo.Create(plan)
 	if errors.Is(err, storage.ErrReferenceNotFound) {
 		return models.Permit{}, ResidentForPermitDNE{}
-	} else if errors.Is(err, storage.ErrAlreadyExists) && plan.NewCar != nil {
-		return models.Permit{}, AlreadyExists{Resource: "a car with this licensePlate " + plan.NewCar.LicensePlate}
+	} else if carToCreate, ok := plan.AssociatedCar.(storage.CarToCreate); ok && errors.Is(err, storage.ErrAlreadyExists) {
+		return models.Permit{}, AlreadyExists{Resource: "a car with this licensePlate " + carToCreate.LicensePlate}
+	} else if errors.Is(err, storage.ErrNotFound) {
+		return models.Permit{}, CarForPermitDNE{}
 	} else if errors.Is(err, storage.ErrResidentTooManyActivePermits) {
 		return models.Permit{}, ResidentTwoActivePermits{}
 	} else if daysExceeded := (storage.ResidentDaysExceeded{}); errors.As(err, &daysExceeded) {
@@ -194,11 +196,12 @@ func (s PermitService) buildPermitCreationPlan(desiredPermit CreatePermitRequest
 	}
 
 	permitLength := util.GetAmtDays(desiredPermit.StartDate, desiredPermit.EndDate)
-	permit := models.Permit{
+	plan := storage.PermitCreationPlan{
 		ResidentID:      desiredPermit.ResidentID,
 		StartDate:       desiredPermit.StartDate,
 		EndDate:         desiredPermit.EndDate,
 		ExceptionReason: desiredPermit.ExceptionReason,
+		PermitLength:    permitLength,
 	}
 
 	if errors.As(err, &notFound) {
@@ -214,20 +217,13 @@ func (s PermitService) buildPermitCreationPlan(desiredPermit CreatePermitRequest
 			return storage.PermitCreationPlan{}, err
 		}
 
-		permit.LicensePlate = desiredPermit.LicensePlate
-		permit.Color = desiredPermit.Color
-		permit.Make = desiredPermit.Make
-		permit.Model = desiredPermit.Model
-		return storage.PermitCreationPlan{NewCar: &desiredCar, Permit: permit, PermitLength: permitLength}, nil
+		plan.AssociatedCar = storage.CarToCreate{LicensePlate: desiredPermit.LicensePlate, Color: desiredPermit.Color, Make: desiredPermit.Make, Model: desiredPermit.Model}
+		return plan, nil
 	}
 
 	// we found a car that already exists like this in the database, lets use that one
-	// get a snapshot of car and save it into the permit
-	permit.LicensePlate = associatedCar.LicensePlate
-	permit.Color = associatedCar.Color
-	permit.Make = associatedCar.Make
-	permit.Model = associatedCar.Model
-	return storage.PermitCreationPlan{Permit: permit, PermitLength: permitLength}, nil
+	plan.AssociatedCar = storage.ExistingCar{CarID: associatedCar.ID}
+	return plan, nil
 }
 
 func (s PermitService) findCar(desiredPermit CreatePermitRequest) (models.Car, error) {

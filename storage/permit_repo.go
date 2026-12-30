@@ -1,13 +1,35 @@
 package storage
 
 import (
+	"time"
+
 	"github.com/dannyvelas/parkspot-backend/models"
 )
 
+//sumtype:decl
+type PermitCar interface {
+	permitCar()
+}
+
+type ExistingCar struct {
+	CarID string
+}
+
+func (ExistingCar) permitCar() {}
+
+type CarToCreate struct {
+	LicensePlate, Color, Make, Model string
+}
+
+func (CarToCreate) permitCar() {}
+
 type PermitCreationPlan struct {
-	NewCar       *models.Car
-	Permit       models.Permit
-	PermitLength int
+	AssociatedCar   PermitCar
+	ResidentID      string
+	StartDate       time.Time
+	EndDate         time.Time
+	ExceptionReason string
+	PermitLength    int
 }
 
 type PermitRepo interface {

@@ -102,11 +102,26 @@ func (permitRepo PermitRepo) Create(plan storage.PermitCreationPlan) (models.Per
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	permit := plan.Permit
-	if plan.NewCar != nil {
-		if _, err := insertCar(tx, *plan.NewCar); err != nil {
+	permit := models.Permit{
+		ResidentID:      plan.ResidentID,
+		StartDate:       plan.StartDate,
+		EndDate:         plan.EndDate,
+		ExceptionReason: plan.ExceptionReason,
+	}
+
+	switch car := plan.AssociatedCar.(type) {
+	case storage.CarToCreate:
+		newCar := models.Car{ResidentID: plan.ResidentID, LicensePlate: car.LicensePlate, Color: car.Color, Make: car.Make, Model: car.Model}
+		if _, err := insertCar(tx, newCar); err != nil {
 			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", err)
 		}
+		permit.LicensePlate, permit.Color, permit.Make, permit.Model = car.LicensePlate, car.Color, car.Make, car.Model
+	case storage.ExistingCar:
+		existing, err := getCarByID(tx, car.CarID)
+		if err != nil {
+			return models.Permit{}, fmt.Errorf("permit_repo.Create: %w", err)
+		}
+		permit.LicensePlate, permit.Color, permit.Make, permit.Model = existing.LicensePlate, existing.Color, existing.Make, existing.Model
 	}
 
 	if permit.ExceptionReason == "" {
