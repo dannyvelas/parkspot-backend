@@ -29,19 +29,7 @@ func NewCarRepo(driver *sqlx.DB) storage.CarRepo {
 }
 
 func (carRepo CarRepo) GetOne(id string) (models.Car, error) {
-	query, args, err := stmtBuilder.Select(carColumns...).From("car").Where("car.id = $1", id).ToSql()
-	if err != nil {
-		return models.Car{}, fmt.Errorf("car_repo.GetOne: %w: %v", storage.ErrDBBuildingQuery, err)
-	}
-
-	car := car{}
-	if err := carRepo.driver.Get(&car, query, args...); err == sql.ErrNoRows {
-		return models.Car{}, fmt.Errorf("car_repo.GetOne: %w", storage.NewNotFound("car"))
-	} else if err != nil {
-		return models.Car{}, fmt.Errorf("car_repo.GetOne: %w: %v", storage.ErrDBQuery, err)
-	}
-
-	return car.toModels(), nil
+	return getCarByID(carRepo.driver, id)
 }
 
 func (carRepo CarRepo) GetOneByLicensePlate(residentID, licensePlate string) (models.Car, error) {
@@ -138,6 +126,22 @@ func (carRepo CarRepo) Delete(id string) error {
 	}
 
 	return nil
+}
+
+func getCarByID(g sqlGetter, id string) (models.Car, error) {
+	query, args, err := stmtBuilder.Select(carColumns...).From("car").Where("car.id = $1", id).ToSql()
+	if err != nil {
+		return models.Car{}, fmt.Errorf("getCarByID: %w: %v", storage.ErrDBBuildingQuery, err)
+	}
+
+	row := car{}
+	if err := g.Get(&row, query, args...); err == sql.ErrNoRows {
+		return models.Car{}, fmt.Errorf("getCarByID: %w", storage.NewNotFound("car"))
+	} else if err != nil {
+		return models.Car{}, fmt.Errorf("getCarByID: %w: %v", storage.ErrDBQuery, err)
+	}
+
+	return row.toModels(), nil
 }
 
 func insertCar(g sqlGetter, desiredCar models.Car) (models.Car, error) {
