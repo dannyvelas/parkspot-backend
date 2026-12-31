@@ -8,7 +8,6 @@ import (
 	"github.com/Masterminds/squirrel"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
-	"github.com/jmoiron/sqlx"
 )
 
 type AdminRepo struct {
@@ -16,7 +15,7 @@ type AdminRepo struct {
 	adminColumns []string
 }
 
-func NewAdminRepo(driver *sqlx.DB) storage.AdminRepo {
+func NewAdminRepo(driver sqlHandle) storage.AdminRepo {
 	adminColumns := []string{
 		"id",
 		"first_name",

@@ -8,7 +8,6 @@ import (
 	"github.com/Masterminds/squirrel"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
-	"github.com/jmoiron/sqlx"
 )
 
 type VisitorRepo struct {
@@ -16,7 +15,7 @@ type VisitorRepo struct {
 	visitorColumns []string
 }
 
-func NewVisitorRepo(driver *sqlx.DB) storage.VisitorRepo {
+func NewVisitorRepo(driver sqlHandle) storage.VisitorRepo {
 	visitorColumns := []string{
 		"id",
 		"resident_id",
