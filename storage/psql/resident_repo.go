@@ -12,7 +12,7 @@ import (
 )
 
 type ResidentRepo struct {
-	driver          *sqlx.DB
+	driver          sqlHandle
 	residentColumns []string
 }
 

@@ -196,6 +196,7 @@
   - it doesn't really matter. this would be the same exact result in the database if both operations happened sequentially. Specifically if request `B` happened, and once it's done, request `A` happened. doing this might make repo code less complicated. why have something live in the storage layer when it can live in the app layer? honestly not sure. perhaps it's better as-is. decide first.
   - DONE: decided not to do it. reasoning in ../notes/vault/deciding-whether-to-move-the-resident-unlimdays-check-out-of-storage.md
 - [x] make the `Create` function in `app/permit.go` send a variant type to `permit_repo.Create()` like `ExistingCar{ID: "..."} | NewCar{LicensePlate: "...", Color,...}`. instead of making it check `plan.Permit.CarID` for emptiness
+- [x] probably make repo functions free functions that can call eachother
 - [ ] make it so that "what has happened in production in the last 12 hours" can be answered in a way that doesn't involve digging through hundreds/thousands of kamal-proxy logs that a) expire b) are full of junk bot-scanning traffic
 - [ ] make it so that we have a way to answer "what are the requests that people are trying that are failing" (perhaps without digging through parkspot logs)
 - [ ] Simplify contract that frontend has to send requests to backend for creating permits. In my opinion, it is very strange that the front-end client is going through the work of computing the beginning of the `startDay` and computing the end of `endDay`. this seems like a lot of work for a system that really just needs to communicate "hey i'd like to park from monday the 21st to wednesday the 23rd". i dont get why the frontend has to go through the pain of setting hours/minutes/seconds. Once we simplify, the backend can just do trivial day subtraction without having to compute hours and divide by 24.
@@ -210,7 +211,6 @@
   2. remove the parkspot logic that says: "if a resident tries to create a new car when creating a permit and puts an existing license plate, the information of the existing car will be used".
 - [ ] figure out a way to capture this data: "what are the requests that are being rejected by expected errors in parkspot right now". determine if this should be logging or persisted in some other way.
 - [ ] make it less likely for residents to double-submit
-- [ ] probably make repo functions free functions that can call eachother
 - [ ] switch from BIGINT to TIMESTAMPTZ
 - [ ] check how this codebase might look different if we used clojure. could it have helped us avoid duplication problems, like the fact that we forgot to add a check for "all patch fields empty" at the top of the admin "Update" function?
 - [ ] persist last sign-in time for residents/admins (e.g. `last_sign_in_at` on `resident`/`admin`, updated on login) for security monitoring and audit purposes
