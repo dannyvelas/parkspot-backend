@@ -8,7 +8,6 @@ import (
 	"github.com/Masterminds/squirrel"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
-	"github.com/jmoiron/sqlx"
 )
 
 type ResidentRepo struct {
@@ -16,7 +15,7 @@ type ResidentRepo struct {
 	residentColumns []string
 }
 
-func NewResidentRepo(driver *sqlx.DB) storage.ResidentRepo {
+func NewResidentRepo(driver sqlHandle) storage.ResidentRepo {
 	residentColumns := []string{
 		"id",
 		"first_name",

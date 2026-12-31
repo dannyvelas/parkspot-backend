@@ -8,7 +8,6 @@ import (
 	"github.com/Masterminds/squirrel"
 	"github.com/dannyvelas/parkspot-backend/models"
 	"github.com/dannyvelas/parkspot-backend/storage"
-	"github.com/jmoiron/sqlx"
 )
 
 type CarRepo struct {
@@ -16,7 +15,7 @@ type CarRepo struct {
 	carColumns []string
 }
 
-func NewCarRepo(driver *sqlx.DB) storage.CarRepo {
+func NewCarRepo(driver sqlHandle) storage.CarRepo {
 	carColumns := []string{
 		"car.id",
 		"car.resident_id",
