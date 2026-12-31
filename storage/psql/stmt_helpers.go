@@ -12,9 +12,11 @@ import (
 
 var stmtBuilder = squirrel.StatementBuilder.PlaceholderFormat(squirrel.Dollar)
 
-// sqlGetter is satisfied by both *sqlx.DB and *sqlx.Tx, so it can be a driver outside of a txn or the txn itself
-type sqlGetter interface {
+// sqlHandle is satisfied by both *sqlx.DB and *sqlx.Tx, so it can be a driver outside of a txn or the txn itself
+type sqlHandle interface {
 	Get(dest any, query string, args ...any) error
+	Select(dest any, query string, args ...any) error
+	Exec(query string, args ...any) (sql.Result, error)
 }
 
 func orderByID(reversed bool) string {
@@ -34,7 +36,7 @@ func applyPage(selector squirrel.SelectBuilder, page storage.Page, orderBy strin
 }
 
 // scanReturning executes an INSERT/UPDATE ... RETURNING query and scans its single row into T, translating errors
-func scanReturning[T any](g sqlGetter, query string, args []any, resource string, notFoundOnNoRows bool) (T, error) {
+func scanReturning[T any](g sqlHandle, query string, args []any, resource string, notFoundOnNoRows bool) (T, error) {
 	var row T
 	if err := g.Get(&row, query, args...); err == sql.ErrNoRows && notFoundOnNoRows {
 		return row, storage.NewNotFound(resource)

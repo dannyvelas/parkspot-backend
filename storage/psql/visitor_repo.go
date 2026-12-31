@@ -12,7 +12,7 @@ import (
 )
 
 type VisitorRepo struct {
-	driver         *sqlx.DB
+	driver         sqlHandle
 	visitorColumns []string
 }
 

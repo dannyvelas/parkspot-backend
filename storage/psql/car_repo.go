@@ -11,29 +11,41 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-var carColumns = []string{
-	"car.id",
-	"car.resident_id",
-	"car.license_plate",
-	"car.color",
-	"car.make",
-	"car.model",
-}
-
 type CarRepo struct {
-	driver *sqlx.DB
+	driver     sqlHandle
+	carColumns []string
 }
 
 func NewCarRepo(driver *sqlx.DB) storage.CarRepo {
-	return CarRepo{driver: driver}
+	carColumns := []string{
+		"car.id",
+		"car.resident_id",
+		"car.license_plate",
+		"car.color",
+		"car.make",
+		"car.model",
+	}
+	return CarRepo{driver: driver, carColumns: carColumns}
 }
 
 func (carRepo CarRepo) GetOne(id string) (models.Car, error) {
-	return getCarByID(carRepo.driver, id)
+	query, args, err := stmtBuilder.Select(carRepo.carColumns...).From("car").Where("car.id = $1", id).ToSql()
+	if err != nil {
+		return models.Car{}, fmt.Errorf("car_repo.GetOne: %w: %v", storage.ErrDBBuildingQuery, err)
+	}
+
+	row := car{}
+	if err := carRepo.driver.Get(&row, query, args...); err == sql.ErrNoRows {
+		return models.Car{}, fmt.Errorf("car_repo.GetOne: %w", storage.NewNotFound("car"))
+	} else if err != nil {
+		return models.Car{}, fmt.Errorf("car_repo.GetOne: %w: %v", storage.ErrDBQuery, err)
+	}
+
+	return row.toModels(), nil
 }
 
 func (carRepo CarRepo) GetOneByLicensePlate(residentID, licensePlate string) (models.Car, error) {
-	query, args, err := stmtBuilder.Select(carColumns...).From("car").
+	query, args, err := stmtBuilder.Select(carRepo.carColumns...).From("car").
 		Where("car.resident_id = $1 AND car.license_plate = $2", residentID, licensePlate).ToSql()
 	if err != nil {
 		return models.Car{}, fmt.Errorf("car_repo.GetOneByLicensePlate: %w: %v", storage.ErrDBBuildingQuery, err)
@@ -50,7 +62,7 @@ func (carRepo CarRepo) GetOneByLicensePlate(residentID, licensePlate string) (mo
 }
 
 func (carRepo CarRepo) SelectWhere(carFilter models.CarFilter, page storage.Page) ([]models.Car, error) {
-	carSelect := stmtBuilder.Select(carColumns...).From("car")
+	carSelect := stmtBuilder.Select(carRepo.carColumns...).From("car")
 	selector := applyPage(applyCarFilter(carSelect, carFilter), page, orderByID(page.Reversed))
 
 	query, args, err := selector.ToSql()
@@ -83,7 +95,31 @@ func (carRepo CarRepo) SelectCountWhere(carFilter models.CarFilter) (int, error)
 }
 
 func (carRepo CarRepo) Create(desiredCar models.Car) (models.Car, error) {
-	return insertCar(carRepo.driver, desiredCar)
+	setMap := make(squirrel.Eq)
+	if desiredCar.ID != "" {
+		setMap["id"] = desiredCar.ID
+	}
+	setMap["resident_id"] = desiredCar.ResidentID
+	setMap["license_plate"] = desiredCar.LicensePlate
+	setMap["color"] = desiredCar.Color
+	setMap["make"] = desiredCar.Make
+	setMap["model"] = desiredCar.Model
+
+	query, args, err := stmtBuilder.
+		Insert("car").
+		SetMap(setMap).
+		Suffix("RETURNING " + strings.Join(carRepo.carColumns, ", ")).
+		ToSql()
+	if err != nil {
+		return models.Car{}, fmt.Errorf("car_repo.Create: %w: %v", storage.ErrDBBuildingQuery, err)
+	}
+
+	row, err := scanReturning[car](carRepo.driver, query, args, "car", false)
+	if err != nil {
+		return models.Car{}, fmt.Errorf("car_repo.Create: %w", err)
+	}
+
+	return row.toModels(), nil
 }
 
 func (carRepo CarRepo) Update(patch models.CarPatch) (models.Car, error) {
@@ -104,7 +140,7 @@ func (carRepo CarRepo) Update(patch models.CarPatch) (models.Car, error) {
 	carUpdate := stmtBuilder.Update("car").SetMap(setMap)
 	query, args, err := carUpdate.
 		Where("car.id = ?", patch.ID).
-		Suffix("RETURNING " + strings.Join(carColumns, ", ")).
+		Suffix("RETURNING " + strings.Join(carRepo.carColumns, ", ")).
 		ToSql()
 	if err != nil {
 		return models.Car{}, fmt.Errorf("car_repo.Update: %w: %v", storage.ErrDBBuildingQuery, err)
@@ -126,50 +162,6 @@ func (carRepo CarRepo) Delete(id string) error {
 	}
 
 	return nil
-}
-
-func getCarByID(g sqlGetter, id string) (models.Car, error) {
-	query, args, err := stmtBuilder.Select(carColumns...).From("car").Where("car.id = $1", id).ToSql()
-	if err != nil {
-		return models.Car{}, fmt.Errorf("getCarByID: %w: %v", storage.ErrDBBuildingQuery, err)
-	}
-
-	row := car{}
-	if err := g.Get(&row, query, args...); err == sql.ErrNoRows {
-		return models.Car{}, fmt.Errorf("getCarByID: %w", storage.NewNotFound("car"))
-	} else if err != nil {
-		return models.Car{}, fmt.Errorf("getCarByID: %w: %v", storage.ErrDBQuery, err)
-	}
-
-	return row.toModels(), nil
-}
-
-func insertCar(g sqlGetter, desiredCar models.Car) (models.Car, error) {
-	setMap := make(squirrel.Eq)
-	if desiredCar.ID != "" {
-		setMap["id"] = desiredCar.ID
-	}
-	setMap["resident_id"] = desiredCar.ResidentID
-	setMap["license_plate"] = desiredCar.LicensePlate
-	setMap["color"] = desiredCar.Color
-	setMap["make"] = desiredCar.Make
-	setMap["model"] = desiredCar.Model
-
-	query, args, err := stmtBuilder.
-		Insert("car").
-		SetMap(setMap).
-		Suffix("RETURNING " + strings.Join(carColumns, ", ")).
-		ToSql()
-	if err != nil {
-		return models.Car{}, fmt.Errorf("insertCar: %w: %v", storage.ErrDBBuildingQuery, err)
-	}
-
-	row, err := scanReturning[car](g, query, args, "car", false)
-	if err != nil {
-		return models.Car{}, fmt.Errorf("insertCar: %w", err)
-	}
-
-	return row.toModels(), nil
 }
 
 func applyCarFilter(selector squirrel.SelectBuilder, f models.CarFilter) squirrel.SelectBuilder {

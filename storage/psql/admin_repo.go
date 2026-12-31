@@ -12,7 +12,7 @@ import (
 )
 
 type AdminRepo struct {
-	driver       *sqlx.DB
+	driver       sqlHandle
 	adminColumns []string
 }
 
